@@ -30,6 +30,53 @@
             </nav>
             <div class="tab-content pt-4">
                 <div class="tab-pane active" id="owl-host-list" role="tabpanel" aria-labelledby="owl-host-list-tab">
+                    {% if hosts %}
+                    {% set cpu_scale = (hosts | map(attribute='allocated_cpus') | max) or 1 %}
+                    {% set memory_scale = (hosts | map(attribute='allocated_memory_bytes') | max) or 1 %}
+                    <section class="mb-4" aria-labelledby="owl-host-resources-heading">
+                        <h5 id="owl-host-resources-heading" class="mb-1">Resource allocation</h5>
+                        <p class="small text-muted mb-3">Each resource is scaled to the highest allocation across hosts</p>
+                        <div class="row">
+                            {% for host in hosts %}
+                            <div class="col-md-6 mb-3">
+                                <div class="card h-100">
+                                    <div class="card-body">
+                                        <h6 class="card-title mb-3">{{ host.name }}</h6>
+                                        <div class="d-flex justify-content-between mb-1">
+                                            <span>CPU</span>
+                                            <strong>{{ "%g" | format(host.allocated_cpus) }} cores</strong>
+                                        </div>
+                                        <div class="progress mb-1">
+                                            <div class="progress-bar bg-primary" role="progressbar"
+                                                 style="width: {{ 100 * host.allocated_cpus / cpu_scale }}%"
+                                                 aria-label="CPU allocation on {{ host.name }}"
+                                                 aria-valuenow="{{ host.allocated_cpus }}" aria-valuemin="0" aria-valuemax="{{ cpu_scale }}"
+                                                 aria-valuetext="{{ '%g' | format(host.allocated_cpus) }} CPU cores"></div>
+                                        </div>
+                                        {% if host.cpu_limit_missing_count %}
+                                        <small class="text-muted">{{ host.cpu_limit_missing_count }} with unspecified CPU limits</small>
+                                        {% endif %}
+                                        <div class="d-flex justify-content-between mt-3 mb-1">
+                                            <span>Memory</span>
+                                            <strong>{{ host.allocated_memory_bytes | filesizeformat(binary=true) }}</strong>
+                                        </div>
+                                        <div class="progress mb-1">
+                                            <div class="progress-bar bg-info" role="progressbar"
+                                                 style="width: {{ 100 * host.allocated_memory_bytes / memory_scale }}%"
+                                                 aria-label="Memory allocation on {{ host.name }}"
+                                                 aria-valuenow="{{ host.allocated_memory_bytes }}" aria-valuemin="0" aria-valuemax="{{ memory_scale }}"
+                                                 aria-valuetext="{{ host.allocated_memory_bytes | filesizeformat(binary=true) }}"></div>
+                                        </div>
+                                        {% if host.memory_limit_missing_count %}
+                                        <small class="text-muted">{{ host.memory_limit_missing_count }} with unspecified memory limits</small>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </section>
+                    {% endif %}
                     <p class="text-muted">
                         Docker and FRP reconcile automatically every 10 seconds, or every second while instances start or stop<br>
                         Reconcile requests an extra pass, subject to active work and retry backoff
