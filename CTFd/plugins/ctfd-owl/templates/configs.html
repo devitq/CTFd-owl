@@ -12,6 +12,7 @@
             {% include "owl_admin_sidebar.html" %}
         </div>
         <div class="col-md-9">
+            <div id="owl-config-message" role="alert" aria-live="polite"></div>
             {% for error in errors %}
             <div class="alert alert-danger alert-dismissable" role="alert">
                 <span class="sr-only">Error:</span>

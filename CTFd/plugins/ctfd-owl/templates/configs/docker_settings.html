@@ -34,6 +34,33 @@
 				}}">
 		</div>
 		<p>Configure Docker endpoints and per-host limits on the <a href="{{ url_for('ctfd-owl.hosts') }}">Hosts</a> page</p>
+		<div class="card mb-3">
+			<div class="card-body">
+				<h5 class="card-title">Default container limits</h5>
+				<p class="text-muted">Applied per service on new launches when the corresponding Compose limit is omitted</p>
+				<div class="form-row">
+					<div class="form-group col-md-6">
+						<label for="docker-default-cpus">Default CPU limit</label>
+						<div class="input-group">
+							<input type="number" class="form-control" id="docker-default-cpus"
+								name="docker_default_cpus" min="0.01" step="any" placeholder="0.5"
+								aria-describedby="docker-default-cpus-help"
+								value="{{ configs.get('docker_default_cpus', '') }}">
+							<div class="input-group-append"><span class="input-group-text">cores</span></div>
+						</div>
+						<small class="form-text text-muted" id="docker-default-cpus-help">Leave blank for no default CPU limit</small>
+					</div>
+					<div class="form-group col-md-6">
+						<label for="docker-default-memory">Default memory limit</label>
+						<input type="text" class="form-control" id="docker-default-memory"
+							name="docker_default_memory" placeholder="256m"
+							aria-describedby="docker-default-memory-help"
+							value="{{ configs.get('docker_default_memory', '') }}">
+						<small class="form-text text-muted" id="docker-default-memory-help">Bytes or a size such as 256m or 1g, at least 6 MiB<br>Leave blank for no default memory limit</small>
+					</div>
+				</div>
+			</div>
+		</div>
 		<div class="form-group">
 			<label>
 				Max Container Count

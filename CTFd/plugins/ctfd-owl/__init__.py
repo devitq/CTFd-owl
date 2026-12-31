@@ -24,6 +24,7 @@ from .utils.db_utils import DBUtils
 from .extensions import get_mode
 from .utils.host_utils import initialize_runtime
 from .utils.runtime import reconcile_all, stop_instances
+from .utils.task_spec import default_resource_limits
 from .hosts import register_host_routes
 from .utils.labels_utils import LabelsUtils
 from .models import DynamicCheckChallenge, OwlContainers, OwlInstances
@@ -172,6 +173,15 @@ def load(app):
     @admins_only
     def admin_save_configs():
         req = request.get_json()
+        if not isinstance(req, dict):
+            return jsonify(success=False, msg="Settings must be a JSON object"), 400
+        try:
+            default_resource_limits(req)
+        except ValueError as error:
+            return jsonify(success=False, msg=str(error)), 400
+        for key in ("docker_default_cpus", "docker_default_memory"):
+            if key in req:
+                req[key] = "" if req[key] is None else str(req[key]).strip()
         DBUtils.save_all_configs(req.items())
         return jsonify({'success': True})
 

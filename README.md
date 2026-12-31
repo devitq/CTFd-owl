@@ -103,8 +103,15 @@ docker compose up -d
 | **Semi-Dynamic Flag Length** |                    Default length for `$[!gen!]` in semi-dynamic templates                                |
 |      **Hosts**               |                           Docker/FRP endpoints, public addresses and per-host limits                           |
 |   **Max Container Count**    |                           Maximum number of containers (unlimited by default)                            |
+| **Default CPU limit** | CPU cores per service when Compose omits its CPU limit, such as `0.5` |
+| **Default memory limit** | Memory per service when Compose omits its memory limit, such as `256m` or `1g` |
 | **Docker Container Timeout** | The maximum running time of the container (it will be automatically destroyed after the time is reached) |
 |    **Max Renewal Times**     |                Maximum container renewal times (cannot be renewed if the number exceeds)                 |
+
+Default CPU and memory limits are optional and independent; leave either blank to disable its fallback
+Explicit service limits or `deploy.resources.limits` take precedence
+Effective limits are saved at launch and included in host allocation totals
+Changing defaults affects new instances; existing instances and their repaired containers retain their saved limits
 
 ### FRP Settings
 

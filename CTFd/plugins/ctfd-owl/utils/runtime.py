@@ -23,7 +23,7 @@ from .docker_utils import DockerUtils
 from .frp_utils import FrpClient
 from .host_utils import allocation_lock, utcnow
 from .labels_utils import LabelsUtils
-from .task_spec import load_task
+from .task_spec import default_resource_limits, load_task
 
 
 class LeaseLost(Exception):
@@ -62,8 +62,11 @@ def create_instance(user_id, challenge_id, instance_mode, task_ids):
     }
     environment = {"FLAG": flags[task_ids[0][0]]}
     environment.update({f"FLAG{index}": flags[task_id] for task_id, index in task_ids})
-    spec = load_task(challenge.dirname, environment, challenge.redirect_port)
     configs = DBUtils.get_all_configs()
+    spec = load_task(
+        challenge.dirname, environment, challenge.redirect_port,
+        default_limits=default_resource_limits(configs),
+    )
     required = len(spec["services"])
     proxied = [name for name, service in spec["services"].items() if service["metadata"]["proxy"]["enabled"]]
     with allocation_lock() as state:

@@ -4,6 +4,11 @@ function update_configs(event) {
     event.preventDefault();
     const obj = $(this).serializeJSON();
     const target = "/plugins/ctfd-owl/admin/settings";
+    const message = document.getElementById("owl-config-message");
+    const buttons = $(this).find('[type="submit"]');
+    message.className = "alert alert-info";
+    message.textContent = "Saving";
+    buttons.prop("disabled", true);
 
     var params = {};
 
@@ -40,15 +45,21 @@ function update_configs(event) {
         },
         body: JSON.stringify(params),
     })
-        .then(function (response) {
-            return response.json();
-        })
-        .then(function (data) {
+        .then(async function (response) {
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data.msg || "Unable to save settings");
+            }
             window.location.reload();
+        })
+        .catch(function (error) {
+            message.className = "alert alert-danger";
+            message.textContent = error.message || "Unable to save settings";
+            message.scrollIntoView({ block: "nearest" });
+        })
+        .finally(function () {
+            buttons.prop("disabled", false);
         });
-    /*CTFd.api.patch_ctfd_owl_config({}, params).then(_response => {
-      window.location.reload();
-    });*/
 }
 
 $(() => {

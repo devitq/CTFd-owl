@@ -84,19 +84,19 @@ class DBUtils:
 
     @staticmethod
     def save_all_configs(configs):
-        for c in configs:
-            q = db.session.query(OwlConfigs)
-            q = q.filter(OwlConfigs.key == c[0])
-            record = q.one_or_none()
-
-            if record:
-                record.value = c[1]
-                db.session.commit()
-            else:
-                config = OwlConfigs(key=c[0], value=c[1])
-                db.session.add(config)
-                db.session.commit()
-        db.session.close()
+        try:
+            for key, value in configs:
+                record = OwlConfigs.query.filter_by(key=key).one_or_none()
+                if record:
+                    record.value = value
+                else:
+                    db.session.add(OwlConfigs(key=key, value=value))
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            raise
+        finally:
+            db.session.close()
 
     @staticmethod
     def new_container(

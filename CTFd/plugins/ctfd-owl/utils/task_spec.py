@@ -4,6 +4,7 @@ import shlex
 from pathlib import Path
 
 import yaml
+from docker.errors import DockerException
 from docker.utils import parse_bytes
 
 from .labels_utils import LabelsUtils
@@ -108,14 +109,14 @@ def normalize_healthcheck(value):
     return result
 
 
-def normalize_resources(service):
+def normalize_resources(service, default_limits=None):
     deploy = service.get("deploy") or {}
     reject_unknown(deploy, {"resources"}, "deploy")
     resources = deploy.get("resources") or {}
     reject_unknown(resources, {"limits"}, "deploy.resources")
     limits = resources.get("limits") or {}
     reject_unknown(limits, {"cpus", "memory", "pids"}, "deploy.resources.limits")
-    result = {}
+    result = dict(default_limits or {})
     for source, target in (("cpus", "nano_cpus"), ("mem_limit", "mem_limit"), ("pids_limit", "pids_limit")):
         alias = {"cpus": "cpus", "mem_limit": "memory", "pids_limit": "pids"}[source]
         value = service.get(source, limits.get(alias))
@@ -134,7 +135,36 @@ def normalize_resources(service):
     return result
 
 
-def load_task(dirname, flag_environment, redirect_port=80):
+def default_resource_limits(configs):
+    result = {}
+    for key, source, target, minimum, message in (
+        (
+            "docker_default_cpus", "cpus", "nano_cpus", 10000000,
+            "Default CPU limit must be a finite number of cores of at least 0.01",
+        ),
+        (
+            "docker_default_memory", "mem_limit", "mem_limit", 6 * 1024 ** 2,
+            "Default memory limit must be at least 6 MiB in bytes or a size such as 256m or 1g",
+        ),
+    ):
+        value = configs.get(key)
+        if isinstance(value, str):
+            value = value.strip()
+        if value is None or value == "":
+            continue
+        try:
+            if isinstance(value, bool) or not isinstance(value, (str, int, float)):
+                raise ValueError()
+            normalized = normalize_resources({source: value})[target]
+            if not minimum <= normalized <= 2 ** 63 - 1 or normalized != int(normalized):
+                raise ValueError()
+        except (DockerException, ValueError, TypeError, OverflowError):
+            raise ValueError(message) from None
+        result[target] = int(normalized)
+    return result
+
+
+def load_task(dirname, flag_environment, redirect_port=80, default_limits=None):
     source = (Path(__file__).resolve().parents[1] / "source").resolve()
     root = source_path(source, dirname)
     raw = yaml.safe_load((root / "docker-compose.yml").read_text())
@@ -254,7 +284,7 @@ def load_task(dirname, flag_environment, redirect_port=80):
                 raise ValueError("Invalid dependency or dependency condition")
             result["depends_on"][dependency] = condition
         result["volumes"] = normalize_mounts(service.get("volumes", []), volumes)
-        result["limits"] = normalize_resources(service)
+        result["limits"] = normalize_resources(service, default_limits)
         if "healthcheck" in service:
             result["healthcheck"] = normalize_healthcheck(service["healthcheck"])
         normalized[name] = result
