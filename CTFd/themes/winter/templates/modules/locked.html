@@ -1,0 +1,11 @@
+{% extends "modules/_layout.html" %}
+{% block content %}
+  <header class="jumbotron set-heading">
+    <h1>{{ module.name }}</h1>
+    <p><i class="fas fa-lock me-2" aria-hidden="true"></i>{{ 'Набор пока недоступен' if ru else 'This set is currently unavailable' }}</p>
+  </header>
+  <div class="container set-access text-center">
+    {% if lock_message %}<p>{{ lock_message }}</p>{% endif %}
+    <a href="{{ url_for('ctfd_modules.modules_index') }}">{{ 'Все наборы' if ru else 'All sets' }}</a>
+  </div>
+{% endblock %}

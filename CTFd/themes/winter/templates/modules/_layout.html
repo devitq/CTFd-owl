@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% set ru = (get_locale() or 'ru') | string | lower %}
+{% set ru = ru.startswith('ru') %}
+{% block stylesheets %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('views.themes_beta', theme=Configs.ctf_theme, path='winter/modules.css') }}">
+{% endblock %}
+{% block scripts %}
+  {{ super() }}
+  {% include "modules/_owl_instances.html" %}
+{% endblock %}

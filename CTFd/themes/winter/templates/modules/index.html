@@ -1,0 +1,54 @@
+{% extends "modules/_layout.html" %}
+{% block content %}
+  <header class="jumbotron set-heading">
+    <h1>{% trans %}Challenges{% endtrans %}</h1>
+    <p>{{ 'Выберите набор заданий' if ru else 'Choose a challenge set' }}</p>
+  </header>
+  <div class="container set-picker">
+    {% include "components/errors.html" %}
+    {% for category, items in grouped %}
+      <section class="set-group">
+        {% if category and category != 'Uncategorized' %}
+          <h2>{{ category }}</h2>
+        {% endif %}
+        <div class="set-grid">
+          {% for item in items %}
+            {% set m = item.module %}
+            {% set p = item.progress %}
+            {% set done = item.has_access and p.total and p.solved >= p.total %}
+            <a class="set-tile{% if done %} is-complete{% endif %}"
+               href="{{ url_for('ctfd_modules.module_view', module_id=m.id) }}">
+              {% if m.banner_url %}
+                <img class="set-art" src="{{ m.banner_url }}" alt="">
+              {% else %}
+                {% set scene = loop.index0 % 3 %}
+                {% include "modules/_landscape.html" %}
+              {% endif %}
+              <div class="set-details">
+                <div class="set-name">
+                  <h3>{{ m.name }}</h3>
+                  <i class="fas {{ 'fa-check' if done else 'fa-arrow-right' }}" aria-hidden="true"></i>
+                </div>
+                {% if item.has_access %}
+                  <div class="set-stats">
+                    <span>
+                      {% if p.mode == 'points' %}{{ 'Баллы' if ru else 'Points' }}
+                      {% else %}{{ 'Решено' if ru else 'Solved' }}{% endif %}
+                      <b>{{ p.display_current }} / {{ p.display_total }}</b>
+                    </span>
+                    <b>{{ p.percent }}%</b>
+                  </div>
+                  <div class="set-track" aria-hidden="true"><div style="width: {{ p.percent | int }}%"></div></div>
+                {% else %}
+                  <span>{{ 'Требуется доступ' if ru else 'Access required' }}</span>
+                {% endif %}
+              </div>
+            </a>
+          {% endfor %}
+        </div>
+      </section>
+    {% else %}
+      <p class="text-center text-muted">{{ 'Пока нет доступных наборов заданий.' if ru else 'No challenge sets are available yet.' }}</p>
+    {% endfor %}
+  </div>
+{% endblock %}

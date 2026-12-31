@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="{{ (get_locale() or 'en') | string | replace('_', '-') }}" data-bs-theme="dark">
+<head>
+  <title>{{ title or Configs.ctf_name }}</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="shortcut icon" href="{{ Configs.ctf_small_icon }}" type="image/x-icon">
+
+  {{ meta | safe }}
+
+  {% block stylesheets %}
+    {{ Assets.css("assets/scss/main.scss") }}
+  {% endblock %}
+
+  {% set winter = url_for('views.themes_beta', theme=Configs.ctf_theme or "core-beta", path='winter/') %}
+  <link rel="stylesheet" href="{{ winter }}winter.css?v=7">
+  {{ Plugins.styles }}
+
+  {# Local copy of https://2027.thorgathis.dev/assets/script/init.js?v=36 #}
+  <script defer src="{{ winter }}scene.js"></script>
+
+  <script type="text/javascript">
+      // The original scene reads this flag from the New Year countdown.
+      window.newYearCelebration = false;
+      window.init = {
+          'urlRoot': "{{ request.script_root }}",
+          'csrfNonce': "{{ Session.nonce }}",
+          'userMode': "{{ Configs.user_mode }}",
+          'userId': {{ Session.id }},
+          'userName': {{ User.name | tojson }},
+          'userEmail': {{ User.email | tojson }},
+          'teamId': {{ Team.id | tojson }},
+          'teamName': {{ Team.name | tojson }},
+          'start': {{ Configs.start | tojson }},
+          'end': {{ Configs.end | tojson }},
+          'themeSettings': {{ Configs.theme_settings | tojson }},
+          'eventSounds': [
+            "/themes/core/static/sounds/notification.webm",
+            "/themes/core/static/sounds/notification.mp3",
+          ],
+      }
+  </script>
+
+  {{ Configs.theme_header }}
+</head>
+<body>
+<canvas class="winter-scene" width="1" height="1" aria-hidden="true"></canvas>
+<canvas class="winter-snow" width="1" height="1" aria-hidden="true"></canvas>
+{% include "components/navbar.html" %}
+
+<main role="main">
+  {% block content %}
+  {% endblock %}
+</main>
+
+<footer class="footer">
+  <div class="container text-center">
+    <a href="https://ctfd.io" target="_blank" rel="noopener noreferrer">Powered by CTFd</a>
+    <span><a href="https://axiomlabs.ru/" target="_blank" rel="noopener noreferrer">Hosted on AxiomLabs</a></span>
+    <span>Developed by <strong><a href="https://4x10m.ru/" target="_blank" rel="noopener noreferrer">4x10m</a></strong>, <strong>[HSE] BCM</strong> and <strong>NCF</strong> teams</span>
+  </div>
+</footer>
+
+{% include "components/notifications.html" %}
+
+{% block scripts %}
+  {{ Assets.js("assets/js/page.js") }}
+{% endblock %}
+
+{{ Plugins.scripts }}
+
+{{ Configs.theme_footer }}
+</body>
+</html>

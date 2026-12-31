@@ -1,0 +1,18 @@
+{% extends "modules/_layout.html" %}
+{% block content %}
+  <header class="jumbotron set-heading">
+    <h1>{{ 'Доступ к набору' if ru else 'Join a set' }}</h1>
+  </header>
+  <div class="container set-access">
+    {% include "components/errors.html" %}
+    <form method="post">
+      <input type="hidden" name="nonce" value="{{ nonce | default('') or ctfd_modules_nonce() }}">
+      <label for="invite-code" class="form-label">{{ 'Код приглашения' if ru else 'Invite code' }}</label>
+      <input id="invite-code" class="form-control mb-4" name="invite_code" required value="{{ prefill or '' }}">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <a href="{{ url_for('ctfd_modules.modules_index') }}">{{ 'Все наборы' if ru else 'All sets' }}</a>
+        <button class="btn btn-primary" type="submit">{{ 'Присоединиться' if ru else 'Join' }}</button>
+      </div>
+    </form>
+  </div>
+{% endblock %}

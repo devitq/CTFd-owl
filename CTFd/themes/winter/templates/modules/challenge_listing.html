@@ -1,0 +1,16 @@
+{# Inherit the plugin's board, access filtering, sorting and instance controls. #}
+{% extends "plugins/ctfd_modules/templates/modules/challenge_listing.html" %}
+{% block stylesheets %}
+  {{ Assets.css("assets/scss/main.scss") }}
+  <link rel="stylesheet" href="{{ url_for('views.themes_beta', theme=Configs.ctf_theme, path='winter/modules.css') }}">
+{% endblock %}
+{% block content %}
+  <div class="set-board">
+    {{ super() }}
+  </div>
+{% endblock %}
+{% block scripts %}
+  {# Alpine handles both Enter and click. The compatibility script posts the flag a second time. #}
+  {% set compat %}<script src="{{ request.script_root }}/plugins/ctfd_modules/static/js/module_attempt_compat.js"></script>{% endset %}
+  {{ super() | replace(compat, '') }}
+{% endblock %}
