@@ -11,7 +11,10 @@ from flask_apscheduler import APScheduler
 from CTFd.utils import get_config
 from CTFd.utils.user import get_current_user as ctfd_get_current_user
 from CTFd.models import Users
-from CTFd.plugins import register_plugin_assets_directory, register_plugin_script
+from CTFd.plugins import (
+    register_plugin_assets_directory, register_plugin_script, register_plugin_stylesheet,
+    register_admin_plugin_script, register_admin_plugin_stylesheet,
+)
 from CTFd.plugins.challenges import CHALLENGE_CLASSES
 from CTFd.utils.decorators import admins_only, authed_only
 from .challenge_type import (
@@ -88,6 +91,13 @@ def load(app):
         app, base_path=f"/plugins/{plugin_name}/assets",
         endpoint=f'plugins.{plugin_name}.assets'
     )
+
+    status_script = f"/plugins/{plugin_name}/assets/js/service_status.js"
+    status_style = f"/plugins/{plugin_name}/assets/css/service_status.css"
+    register_plugin_script(status_script)
+    register_plugin_stylesheet(status_style)
+    register_admin_plugin_script(status_script)
+    register_admin_plugin_stylesheet(status_style)
 
     # Load instances UI globally via Plugins.scripts (do not hardcode into themes).
     if register_plugin_script:

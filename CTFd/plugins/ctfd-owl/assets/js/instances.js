@@ -516,7 +516,7 @@
         const wrap = document.createElement("div");
         wrap.className = "owl-service";
         if (svc.status !== "running" || svc.proxy_status !== "ready") {
-            wrap.textContent = `${n}) ${svc.status} (Docker: ${svc.docker_status}, Health: ${svc.health_status || "unknown"}, Proxy: ${svc.proxy_status})`;
+            wrap.appendChild(window.owlRenderServiceStatus(svc, n - 1));
             return wrap;
         }
         if (!port) return wrap;
