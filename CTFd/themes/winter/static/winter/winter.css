@@ -331,3 +331,41 @@ main > .page-content:not(:empty) { margin-top: 2rem; }
 @media (max-height: 540px) {
   .event { padding-bottom: 3rem; }
 }
+
+#owl-panel,
+#owl-instances-modal {
+  color: var(--bs-body-color);
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+#owl-panel .card-title, #owl-instances-modal .modal-title { color: var(--ice); }
+#owl-panel .card-subtitle { line-height: 1.6; }
+#owl-panel .card-text { text-align: left; }
+#owl-panel .card-link { margin: .25rem; }
+#owl-panel .btn, #owl-instances-modal .btn {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html #owl-instances-modal .card {
+  background: #101d31;
+  border-color: var(--bs-border-color);
+  border-radius: var(--control-radius);
+}
+#owl-instances-modal .card-body > .d-flex:first-child {
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+}
+#owl-instances-modal .owl-actions { flex-wrap: wrap; }
+html #owl-instances-modal .owl-service {
+  font-size: .9rem;
+  line-height: 1.6;
+  margin-bottom: .5rem;
+}
+html #owl-instances-modal .owl-service a { color: var(--ice); }
+html #owl-instances-fab {
+  background: #132337;
+  border: 1px solid var(--ice);
+  border-radius: var(--control-radius);
+  z-index: 1020;
+}

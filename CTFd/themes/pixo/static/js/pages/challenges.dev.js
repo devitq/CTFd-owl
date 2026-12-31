@@ -160,10 +160,372 @@
   \********************************************************/
 /*! no static exports found */
 /***/ (function(module, exports, __webpack_require__) {
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+var import_main = __webpack_require__("./CTFd/themes/core/assets/js/pages/main.js");
+var import_tab = __webpack_require__("./node_modules/bootstrap/js/dist/tab.js");
+var import_ezq = __webpack_require__("./CTFd/themes/core/assets/js/ezq.js");
+var import_utils = __webpack_require__("./CTFd/themes/core/assets/js/utils.js");
+var import_dayjs = __toESM(__webpack_require__("./node_modules/dayjs/dayjs.min.js"));
+var import_relativeTime = __toESM(__webpack_require__("./node_modules/dayjs/plugin/relativeTime.js"));
+var import_jquery = __toESM(__webpack_require__("./node_modules/jquery/dist/jquery.js"));
+var import_CTFd = __toESM(__webpack_require__("./CTFd/themes/core/assets/js/CTFd.js"));
+var import_config = __toESM(__webpack_require__("./CTFd/themes/core/assets/js/config.js"));
+var import_highlight = __toESM(__webpack_require__("./node_modules/highlight.js/lib/index.js"));
+import_dayjs.default.extend(import_relativeTime.default);
+import_CTFd.default._internal.challenge = {};
+let challenges = [];
+let solves = [];
+let challengeRequest = 0;
+let challengeLoad = Promise.resolve();
+function releaseOwlPanel() {
+  if (typeof window.resetOwlTimer === "function") {
+    window.resetOwlTimer();
+  }
+  window.owl_last_challenge_id = null;
+  window.owl_manage_owner_user_id = void 0;
+}
+const loadChal = (id) => {
+  const chal = import_jquery.default.grep(challenges, (chal2) => chal2.id == id)[0];
+  if (!chal) return;
+  if (chal.type === "hidden") {
+    (0, import_ezq.ezAlert)({
+      title: "Challenge Hidden!",
+      body: "You haven't unlocked this challenge yet!",
+      button: "Got it!"
+    });
+    return;
+  }
+  displayChal(chal);
+};
+const loadChalByName = (name) => {
+  let idx = name.lastIndexOf("-");
+  let pieces = [name.slice(0, idx), name.slice(idx + 1)];
+  let id = pieces[1];
+  const chal = import_jquery.default.grep(challenges, (chal2) => chal2.id == id)[0];
+  displayChal(chal);
+};
+const displayChal = (chal) => {
+  if (!chal) return Promise.resolve();
+  const request = ++challengeRequest;
+  releaseOwlPanel();
+  challengeLoad = challengeLoad.catch(() => {
+  }).then(async () => {
+    if (request !== challengeRequest) return;
+    const response = await import_CTFd.default.api.get_challenge({ challengeId: chal.id });
+    if (request !== challengeRequest) return;
+    import_CTFd.default._internal.challenge = {};
+    await import_jquery.default.getScript(import_config.default.urlRoot + response.data.type_data.scripts.view);
+    if (request !== challengeRequest) return;
+    const challenge = import_CTFd.default._internal.challenge;
+    (0, import_jquery.default)("#challenge-window").empty();
+    challenge.data = response.data;
+    challenge.preRender();
+    (0, import_jquery.default)("#challenge-window").append(challenge.data.view);
+    (0, import_jquery.default)("#challenge-window #challenge-input").addClass("form-control");
+    (0, import_jquery.default)("#challenge-window #challenge-submit").addClass(
+      "btn btn-md btn-outline-secondary float-right"
+    );
+    let modal = (0, import_jquery.default)("#challenge-window").find(".modal-dialog");
+    if (window.init.theme_settings && window.init.theme_settings.challenge_window_size) {
+      switch (window.init.theme_settings.challenge_window_size) {
+        case "sm":
+          modal.addClass("modal-sm");
+          break;
+        case "lg":
+          modal.addClass("modal-lg");
+          break;
+        case "xl":
+          modal.addClass("modal-xl");
+          break;
+        default:
+          break;
+      }
+    }
+    (0, import_jquery.default)(".challenge-solves").click(function(_event) {
+      getSolves((0, import_jquery.default)("#challenge-id").val());
+    });
+    (0, import_jquery.default)("#challenge-window .nav-tabs a").click(function(event) {
+      event.preventDefault();
+      (0, import_jquery.default)(this).tab("show");
+    });
+    (0, import_jquery.default)(".load-hint").on("click", function(_event) {
+      loadHint((0, import_jquery.default)(this).data("hint-id"));
+    });
+    (0, import_jquery.default)("#challenge-submit").click(function(event) {
+      event.preventDefault();
+      (0, import_jquery.default)("#challenge-submit").addClass("disabled-button");
+      (0, import_jquery.default)("#challenge-submit").prop("disabled", true);
+      import_CTFd.default._internal.challenge.submit().then(renderSubmissionResponse).then(loadChals).then(markSolves);
+    });
+    (0, import_jquery.default)("#challenge-input").keyup((event) => {
+      if (event.keyCode == 13) {
+        (0, import_jquery.default)("#challenge-submit").click();
+      }
+    });
+    challenge.postRender();
+    (0, import_jquery.default)("#challenge-window").find("pre code").each(function(_idx) {
+      import_highlight.default.highlightBlock(this);
+    });
+    window.location.replace(
+      window.location.href.split("#")[0] + `#${chal.name}-${chal.id}`
+    );
+    (0, import_jquery.default)("#challenge-window").modal();
+  });
+  return challengeLoad;
+};
+function renderSubmissionResponse(response) {
+  const result = response.data;
+  const result_message = (0, import_jquery.default)("#result-message");
+  const result_notification = (0, import_jquery.default)("#result-notification");
+  const answer_input = (0, import_jquery.default)("#challenge-input");
+  result_notification.removeClass();
+  result_message.text(result.message);
+  if (result.status === "authentication_required") {
+    window.location = import_CTFd.default.config.urlRoot + "/login?next=" + import_CTFd.default.config.urlRoot + window.location.pathname + window.location.hash;
+    return;
+  } else if (result.status === "incorrect") {
+    result_notification.addClass(
+      "alert alert-danger alert-dismissable text-center"
+    );
+    result_notification.slideDown();
+    answer_input.removeClass("correct");
+    answer_input.addClass("wrong");
+    setTimeout(function() {
+      answer_input.removeClass("wrong");
+    }, 3e3);
+  } else if (result.status === "correct") {
+    result_notification.addClass(
+      "alert alert-success alert-dismissable text-center"
+    );
+    result_notification.slideDown();
+    if ((0, import_jquery.default)(".challenge-solves").text().trim()) {
+      (0, import_jquery.default)(".challenge-solves").text(
+        parseInt(
+          (0, import_jquery.default)(".challenge-solves").text().split(" ")[0]
+        ) + 1 + " Solves"
+      );
+    }
+    answer_input.val("");
+    answer_input.removeClass("wrong");
+    answer_input.addClass("correct");
+  } else if (result.status === "already_solved") {
+    result_notification.addClass(
+      "alert alert-info alert-dismissable text-center"
+    );
+    result_notification.slideDown();
+    answer_input.addClass("correct");
+  } else if (result.status === "paused") {
+    result_notification.addClass(
+      "alert alert-warning alert-dismissable text-center"
+    );
+    result_notification.slideDown();
+  } else if (result.status === "ratelimited") {
+    result_notification.addClass(
+      "alert alert-warning alert-dismissable text-center"
+    );
+    result_notification.slideDown();
+    answer_input.addClass("too-fast");
+    setTimeout(function() {
+      answer_input.removeClass("too-fast");
+    }, 3e3);
+  }
+  setTimeout(function() {
+    result_notification.slideUp();
+    (0, import_jquery.default)("#challenge-submit").removeClass("disabled-button");
+    (0, import_jquery.default)("#challenge-submit").prop("disabled", false);
+  }, 3e3);
+}
+function markSolves() {
+  challenges.map((challenge) => {
+    if (challenge.solved_by_me) {
+      const btn = (0, import_jquery.default)(`button[value="${challenge.id}"]`);
+      btn.addClass("solved-challenge");
+      btn.prepend("<i class='fas fa-check corner-button-check'></i>");
+    }
+  });
+}
+function getSolves(id) {
+  return import_CTFd.default.api.get_challenge_solves({ challengeId: id }).then((response) => {
+    const data = response.data;
+    (0, import_jquery.default)(".challenge-solves").text(parseInt(data.length) + " Solves");
+    const box = (0, import_jquery.default)("#challenge-solves-names");
+    box.empty();
+    for (let i = 0; i < data.length; i++) {
+      const id2 = data[i].account_id;
+      const name = data[i].name;
+      const date = (0, import_dayjs.default)(data[i].date).fromNow();
+      const account_url = data[i].account_url;
+      box.append(
+        '<tr><td><a href="{0}">{2}</td><td>{3}</td></tr>'.format(
+          account_url,
+          id2,
+          (0, import_utils.htmlEntities)(name),
+          date
+        )
+      );
+    }
+  });
+}
+function loadChals() {
+  return import_CTFd.default.api.get_challenge_list().then(function(response) {
+    const categories = [];
+    const $challenges_board = (0, import_jquery.default)("#challenges-board");
+    challenges = response.data;
+    $challenges_board.empty();
+    for (let i = challenges.length - 1; i >= 0; i--) {
+      if (import_jquery.default.inArray(challenges[i].category, categories) == -1) {
+        const category = challenges[i].category;
+        categories.push(category);
+        const categoryid = category.replace(/ /g, "-").hashCode();
+        const categoryrow = (0, import_jquery.default)(
+          "" + '<div id="{0}-row" class="pt-5">'.format(categoryid) + '<div class="category-header col-md-12 mb-3"></div><div class="category-challenges col-md-12"><div class="challenges-row col-md-12"></div></div></div>'
+        );
+        categoryrow.find(".category-header").append((0, import_jquery.default)("<h3>" + category + "</h3>"));
+        $challenges_board.append(categoryrow);
+      }
+    }
+    for (let i = 0; i <= challenges.length - 1; i++) {
+      const chalinfo = challenges[i];
+      const chalid = chalinfo.name.replace(/ /g, "-").hashCode();
+      const catid = chalinfo.category.replace(/ /g, "-").hashCode();
+      const chalwrap = (0, import_jquery.default)(
+        "<div id='{0}' class='col-md-3 d-inline-block'></div>".format(chalid)
+      );
+      let chalbutton;
+      if (solves.indexOf(chalinfo.id) == -1) {
+        chalbutton = (0, import_jquery.default)(
+          "<button class='btn btn-dark challenge-button w-100 text-truncate pt-3 pb-3 mb-2' value='{0}'></button>".format(
+            chalinfo.id
+          )
+        );
+      } else {
+        chalbutton = (0, import_jquery.default)(
+          "<button class='btn btn-dark challenge-button solved-challenge w-100 text-truncate pt-3 pb-3 mb-2' value='{0}'><i class='fas fa-check corner-button-check'></i></button>".format(
+            chalinfo.id
+          )
+        );
+      }
+      const chalheader = (0, import_jquery.default)("<p>{0}</p>".format(chalinfo.name));
+      const chalscore = (0, import_jquery.default)("<span>{0}</span>".format(chalinfo.value));
+      for (let j = 0; j < chalinfo.tags.length; j++) {
+        const tag = "tag-" + chalinfo.tags[j].value.replace(/ /g, "-");
+        chalwrap.addClass(tag);
+      }
+      chalbutton.append(chalheader);
+      chalbutton.append(chalscore);
+      chalwrap.append(chalbutton);
+      (0, import_jquery.default)("#" + catid + "-row").find(".category-challenges > .challenges-row").append(chalwrap);
+    }
+    (0, import_jquery.default)(".challenge-button").click(function(_event) {
+      loadChal(this.value);
+    });
+  });
+}
+function update() {
+  return loadChals().then(markSolves);
+}
+(0, import_jquery.default)(() => {
+  update().then(() => {
+    if (window.location.hash.length > 0) {
+      loadChalByName(decodeURIComponent(window.location.hash.substring(1)));
+    }
+  });
+  (0, import_jquery.default)("#challenge-input").keyup(function(event) {
+    if (event.keyCode == 13) {
+      (0, import_jquery.default)("#challenge-submit").click();
+    }
+  });
+  (0, import_jquery.default)(".nav-tabs a").click(function(event) {
+    event.preventDefault();
+    (0, import_jquery.default)(this).tab("show");
+  });
+  (0, import_jquery.default)("#challenge-window").on("hidden.bs.modal", function(_event) {
+    (0, import_jquery.default)(".nav-tabs a:first").tab("show");
+    history.replaceState("", window.document.title, window.location.pathname);
+  });
+  (0, import_jquery.default)(".challenge-solves").click(function(_event) {
+    getSolves((0, import_jquery.default)("#challenge-id").val());
+  });
+  (0, import_jquery.default)("#challenge-window").on("hide.bs.modal", function(_event) {
+    challengeRequest += 1;
+    releaseOwlPanel();
+    (0, import_jquery.default)("#challenge-input").removeClass("wrong");
+    (0, import_jquery.default)("#challenge-input").removeClass("correct");
+    (0, import_jquery.default)("#incorrect-key").slideUp();
+    (0, import_jquery.default)("#correct-key").slideUp();
+    (0, import_jquery.default)("#already-solved").slideUp();
+    (0, import_jquery.default)("#too-fast").slideUp();
+  });
+  (0, import_jquery.default)(document).on("hidden.bs.modal", "#owl-instances-modal", function(event) {
+    if (!event.originalEvent) {
+      this.dispatchEvent(new Event("hidden.bs.modal"));
+    }
+  });
+});
+setInterval(update, 3e5);
+const displayHint = (data) => {
+  (0, import_ezq.ezAlert)({
+    title: "Hint",
+    body: data.html,
+    button: "Got it!"
+  });
+};
+const displayUnlock = (id) => {
+  (0, import_ezq.ezQuery)({
+    title: "Unlock Hint?",
+    body: "Are you sure you want to open this hint?",
+    success: () => {
+      const params = {
+        target: id,
+        type: "hints"
+      };
+      import_CTFd.default.api.post_unlock_list({}, params).then((response) => {
+        if (response.success) {
+          import_CTFd.default.api.get_hint({ hintId: id }).then((response2) => {
+            displayHint(response2.data);
+          });
+          return;
+        }
+        (0, import_ezq.ezAlert)({
+          title: "Error",
+          body: response.errors.score,
+          button: "Got it!"
+        });
+      });
+    }
+  });
+};
+const loadHint = (id) => {
+  import_CTFd.default.api.get_hint({ hintId: id }).then((response) => {
+    if (response.data.content) {
+      displayHint(response.data);
+      return;
+    }
+    displayUnlock(id);
+  });
+};
 
-;
-eval("\n\n__webpack_require__(/*! ./main */ \"./CTFd/themes/core/assets/js/pages/main.js\");\n\n__webpack_require__(/*! bootstrap/js/dist/tab */ \"./node_modules/bootstrap/js/dist/tab.js\");\n\nvar _ezq = __webpack_require__(/*! ../ezq */ \"./CTFd/themes/core/assets/js/ezq.js\");\n\nvar _utils = __webpack_require__(/*! ../utils */ \"./CTFd/themes/core/assets/js/utils.js\");\n\nvar _dayjs = _interopRequireDefault(__webpack_require__(/*! dayjs */ \"./node_modules/dayjs/dayjs.min.js\"));\n\nvar _relativeTime = _interopRequireDefault(__webpack_require__(/*! dayjs/plugin/relativeTime */ \"./node_modules/dayjs/plugin/relativeTime.js\"));\n\nvar _jquery = _interopRequireDefault(__webpack_require__(/*! jquery */ \"./node_modules/jquery/dist/jquery.js\"));\n\nvar _CTFd = _interopRequireDefault(__webpack_require__(/*! ../CTFd */ \"./CTFd/themes/core/assets/js/CTFd.js\"));\n\nvar _config = _interopRequireDefault(__webpack_require__(/*! ../config */ \"./CTFd/themes/core/assets/js/config.js\"));\n\nvar _highlight = _interopRequireDefault(__webpack_require__(/*! highlight.js */ \"./node_modules/highlight.js/lib/index.js\"));\n\nfunction _interopRequireDefault(obj) { return obj && obj.__esModule ? obj : { \"default\": obj }; }\n\n_dayjs[\"default\"].extend(_relativeTime[\"default\"]);\n\n_CTFd[\"default\"]._internal.challenge = {};\nvar challenges = [];\nvar solves = [];\n\nvar loadChal = function loadChal(id) {\n  var chal = _jquery[\"default\"].grep(challenges, function (chal) {\n    return chal.id == id;\n  })[0];\n\n  if (chal.type === \"hidden\") {\n    (0, _ezq.ezAlert)({\n      title: \"Challenge Hidden!\",\n      body: \"You haven't unlocked this challenge yet!\",\n      button: \"Got it!\"\n    });\n    return;\n  }\n\n  displayChal(chal);\n};\n\nvar loadChalByName = function loadChalByName(name) {\n  var idx = name.lastIndexOf(\"-\");\n  var pieces = [name.slice(0, idx), name.slice(idx + 1)];\n  var id = pieces[1];\n\n  var chal = _jquery[\"default\"].grep(challenges, function (chal) {\n    return chal.id == id;\n  })[0];\n\n  displayChal(chal);\n};\n\nvar displayChal = function displayChal(chal) {\n  return Promise.all([_CTFd[\"default\"].api.get_challenge({\n    challengeId: chal.id\n  }), _jquery[\"default\"].getScript(_config[\"default\"].urlRoot + chal.script), _jquery[\"default\"].get(_config[\"default\"].urlRoot + chal.template)]).then(function (responses) {\n    var challenge = _CTFd[\"default\"]._internal.challenge;\n    (0, _jquery[\"default\"])(\"#challenge-window\").empty(); // Inject challenge data into the plugin\n\n    challenge.data = responses[0].data; // Call preRender function in plugin\n\n    challenge.preRender(); // Build HTML from the Jinja response in API\n\n    (0, _jquery[\"default\"])(\"#challenge-window\").append(responses[0].data.view);\n    (0, _jquery[\"default\"])(\"#challenge-window #challenge-input\").addClass(\"form-control\");\n    (0, _jquery[\"default\"])(\"#challenge-window #challenge-submit\").addClass(\"btn btn-md btn-outline-secondary float-right\");\n    var modal = (0, _jquery[\"default\"])(\"#challenge-window\").find(\".modal-dialog\");\n\n    if (window.init.theme_settings && window.init.theme_settings.challenge_window_size) {\n      switch (window.init.theme_settings.challenge_window_size) {\n        case \"sm\":\n          modal.addClass(\"modal-sm\");\n          break;\n\n        case \"lg\":\n          modal.addClass(\"modal-lg\");\n          break;\n\n        case \"xl\":\n          modal.addClass(\"modal-xl\");\n          break;\n\n        default:\n          break;\n      }\n    }\n\n    (0, _jquery[\"default\"])(\".challenge-solves\").click(function (_event) {\n      getSolves((0, _jquery[\"default\"])(\"#challenge-id\").val());\n    });\n    (0, _jquery[\"default\"])(\".nav-tabs a\").click(function (event) {\n      event.preventDefault();\n      (0, _jquery[\"default\"])(this).tab(\"show\");\n    }); // Handle modal toggling\n\n    (0, _jquery[\"default\"])(\"#challenge-window\").on(\"hide.bs.modal\", function (_event) {\n      (0, _jquery[\"default\"])(\"#challenge-input\").removeClass(\"wrong\");\n      (0, _jquery[\"default\"])(\"#challenge-input\").removeClass(\"correct\");\n      (0, _jquery[\"default\"])(\"#incorrect-key\").slideUp();\n      (0, _jquery[\"default\"])(\"#correct-key\").slideUp();\n      (0, _jquery[\"default\"])(\"#already-solved\").slideUp();\n      (0, _jquery[\"default\"])(\"#too-fast\").slideUp();\n    });\n    (0, _jquery[\"default\"])(\".load-hint\").on(\"click\", function (_event) {\n      loadHint((0, _jquery[\"default\"])(this).data(\"hint-id\"));\n    });\n    (0, _jquery[\"default\"])(\"#challenge-submit\").click(function (event) {\n      event.preventDefault();\n      (0, _jquery[\"default\"])(\"#challenge-submit\").addClass(\"disabled-button\");\n      (0, _jquery[\"default\"])(\"#challenge-submit\").prop(\"disabled\", true);\n\n      _CTFd[\"default\"]._internal.challenge.submit().then(renderSubmissionResponse).then(loadChals).then(markSolves);\n    });\n    (0, _jquery[\"default\"])(\"#challenge-input\").keyup(function (event) {\n      if (event.keyCode == 13) {\n        (0, _jquery[\"default\"])(\"#challenge-submit\").click();\n      }\n    });\n    challenge.postRender();\n    (0, _jquery[\"default\"])(\"#challenge-window\").find(\"pre code\").each(function (_idx) {\n      _highlight[\"default\"].highlightBlock(this);\n    });\n    window.location.replace(window.location.href.split(\"#\")[0] + \"#\".concat(chal.name, \"-\").concat(chal.id));\n    (0, _jquery[\"default\"])(\"#challenge-window\").modal();\n  });\n};\n\nfunction renderSubmissionResponse(response) {\n  var result = response.data;\n  var result_message = (0, _jquery[\"default\"])(\"#result-message\");\n  var result_notification = (0, _jquery[\"default\"])(\"#result-notification\");\n  var answer_input = (0, _jquery[\"default\"])(\"#challenge-input\");\n  result_notification.removeClass();\n  result_message.text(result.message);\n\n  if (result.status === \"authentication_required\") {\n    window.location = _CTFd[\"default\"].config.urlRoot + \"/login?next=\" + _CTFd[\"default\"].config.urlRoot + window.location.pathname + window.location.hash;\n    return;\n  } else if (result.status === \"incorrect\") {\n    // Incorrect key\n    result_notification.addClass(\"alert alert-danger alert-dismissable text-center\");\n    result_notification.slideDown();\n    answer_input.removeClass(\"correct\");\n    answer_input.addClass(\"wrong\");\n    setTimeout(function () {\n      answer_input.removeClass(\"wrong\");\n    }, 3000);\n  } else if (result.status === \"correct\") {\n    // Challenge Solved\n    result_notification.addClass(\"alert alert-success alert-dismissable text-center\");\n    result_notification.slideDown();\n\n    if ((0, _jquery[\"default\"])(\".challenge-solves\").text().trim()) {\n      // Only try to increment solves if the text isn't hidden\n      (0, _jquery[\"default\"])(\".challenge-solves\").text(parseInt((0, _jquery[\"default\"])(\".challenge-solves\").text().split(\" \")[0]) + 1 + \" Solves\");\n    }\n\n    answer_input.val(\"\");\n    answer_input.removeClass(\"wrong\");\n    answer_input.addClass(\"correct\");\n  } else if (result.status === \"already_solved\") {\n    // Challenge already solved\n    result_notification.addClass(\"alert alert-info alert-dismissable text-center\");\n    result_notification.slideDown();\n    answer_input.addClass(\"correct\");\n  } else if (result.status === \"paused\") {\n    // CTF is paused\n    result_notification.addClass(\"alert alert-warning alert-dismissable text-center\");\n    result_notification.slideDown();\n  } else if (result.status === \"ratelimited\") {\n    // Keys per minute too high\n    result_notification.addClass(\"alert alert-warning alert-dismissable text-center\");\n    result_notification.slideDown();\n    answer_input.addClass(\"too-fast\");\n    setTimeout(function () {\n      answer_input.removeClass(\"too-fast\");\n    }, 3000);\n  }\n\n  setTimeout(function () {\n    (0, _jquery[\"default\"])(\".alert\").slideUp();\n    (0, _jquery[\"default\"])(\"#challenge-submit\").removeClass(\"disabled-button\");\n    (0, _jquery[\"default\"])(\"#challenge-submit\").prop(\"disabled\", false);\n  }, 3000);\n}\n\nfunction markSolves() {\n  challenges.map(function (challenge) {\n    if (challenge.solved_by_me) {\n      var btn = (0, _jquery[\"default\"])(\"button[value=\\\"\".concat(challenge.id, \"\\\"]\"));\n      btn.addClass(\"solved-challenge\");\n      btn.prepend(\"<i class='fas fa-check corner-button-check'></i>\");\n    }\n  });\n}\n\nfunction getSolves(id) {\n  return _CTFd[\"default\"].api.get_challenge_solves({\n    challengeId: id\n  }).then(function (response) {\n    var data = response.data;\n    (0, _jquery[\"default\"])(\".challenge-solves\").text(parseInt(data.length) + \" Solves\");\n    var box = (0, _jquery[\"default\"])(\"#challenge-solves-names\");\n    box.empty();\n\n    for (var i = 0; i < data.length; i++) {\n      var _id = data[i].account_id;\n      var name = data[i].name;\n      var date = (0, _dayjs[\"default\"])(data[i].date).fromNow();\n      var account_url = data[i].account_url;\n      box.append('<tr><td><a href=\"{0}\">{2}</td><td>{3}</td></tr>'.format(account_url, _id, (0, _utils.htmlEntities)(name), date));\n    }\n  });\n}\n\nfunction loadChals() {\n  return _CTFd[\"default\"].api.get_challenge_list().then(function (response) {\n    var categories = [];\n    var $challenges_board = (0, _jquery[\"default\"])(\"#challenges-board\");\n    challenges = response.data;\n    $challenges_board.empty();\n\n    for (var i = challenges.length - 1; i >= 0; i--) {\n      if (_jquery[\"default\"].inArray(challenges[i].category, categories) == -1) {\n        var category = challenges[i].category;\n        categories.push(category);\n        var categoryid = category.replace(/ /g, \"-\").hashCode();\n        var categoryrow = (0, _jquery[\"default\"])(\"\" + '<div id=\"{0}-row\" class=\"pt-5\">'.format(categoryid) + '<div class=\"category-header col-md-12 mb-3\">' + \"</div>\" + '<div class=\"category-challenges col-md-12\">' + '<div class=\"challenges-row col-md-12\"></div>' + \"</div>\" + \"</div>\");\n        categoryrow.find(\".category-header\").append((0, _jquery[\"default\"])(\"<h3>\" + category + \"</h3>\"));\n        $challenges_board.append(categoryrow);\n      }\n    }\n\n    for (var _i = 0; _i <= challenges.length - 1; _i++) {\n      var chalinfo = challenges[_i];\n      var chalid = chalinfo.name.replace(/ /g, \"-\").hashCode();\n      var catid = chalinfo.category.replace(/ /g, \"-\").hashCode();\n      var chalwrap = (0, _jquery[\"default\"])(\"<div id='{0}' class='col-md-3 d-inline-block'></div>\".format(chalid));\n      var chalbutton = void 0;\n\n      if (solves.indexOf(chalinfo.id) == -1) {\n        chalbutton = (0, _jquery[\"default\"])(\"<button class='btn btn-dark challenge-button w-100 text-truncate pt-3 pb-3 mb-2' value='{0}'></button>\".format(chalinfo.id));\n      } else {\n        chalbutton = (0, _jquery[\"default\"])(\"<button class='btn btn-dark challenge-button solved-challenge w-100 text-truncate pt-3 pb-3 mb-2' value='{0}'><i class='fas fa-check corner-button-check'></i></button>\".format(chalinfo.id));\n      }\n\n      var chalheader = (0, _jquery[\"default\"])(\"<p>{0}</p>\".format(chalinfo.name));\n      var chalscore = (0, _jquery[\"default\"])(\"<span>{0}</span>\".format(chalinfo.value));\n\n      for (var j = 0; j < chalinfo.tags.length; j++) {\n        var tag = \"tag-\" + chalinfo.tags[j].value.replace(/ /g, \"-\");\n        chalwrap.addClass(tag);\n      }\n\n      chalbutton.append(chalheader);\n      chalbutton.append(chalscore);\n      chalwrap.append(chalbutton);\n      (0, _jquery[\"default\"])(\"#\" + catid + \"-row\").find(\".category-challenges > .challenges-row\").append(chalwrap);\n    }\n\n    (0, _jquery[\"default\"])(\".challenge-button\").click(function (_event) {\n      loadChal(this.value);\n    });\n  });\n}\n\nfunction update() {\n  return loadChals().then(markSolves);\n}\n\n(0, _jquery[\"default\"])(function () {\n  update().then(function () {\n    if (window.location.hash.length > 0) {\n      loadChalByName(decodeURIComponent(window.location.hash.substring(1)));\n    }\n  });\n  (0, _jquery[\"default\"])(\"#challenge-input\").keyup(function (event) {\n    if (event.keyCode == 13) {\n      (0, _jquery[\"default\"])(\"#challenge-submit\").click();\n    }\n  });\n  (0, _jquery[\"default\"])(\".nav-tabs a\").click(function (event) {\n    event.preventDefault();\n    (0, _jquery[\"default\"])(this).tab(\"show\");\n  });\n  (0, _jquery[\"default\"])(\"#challenge-window\").on(\"hidden.bs.modal\", function (_event) {\n    (0, _jquery[\"default\"])(\".nav-tabs a:first\").tab(\"show\");\n    history.replaceState(\"\", window.document.title, window.location.pathname);\n  });\n  (0, _jquery[\"default\"])(\".challenge-solves\").click(function (_event) {\n    getSolves((0, _jquery[\"default\"])(\"#challenge-id\").val());\n  });\n  (0, _jquery[\"default\"])(\"#challenge-window\").on(\"hide.bs.modal\", function (_event) {\n    (0, _jquery[\"default\"])(\"#challenge-input\").removeClass(\"wrong\");\n    (0, _jquery[\"default\"])(\"#challenge-input\").removeClass(\"correct\");\n    (0, _jquery[\"default\"])(\"#incorrect-key\").slideUp();\n    (0, _jquery[\"default\"])(\"#correct-key\").slideUp();\n    (0, _jquery[\"default\"])(\"#already-solved\").slideUp();\n    (0, _jquery[\"default\"])(\"#too-fast\").slideUp();\n  });\n});\nsetInterval(update, 300000); // Update every 5 minutes.\n\nvar displayHint = function displayHint(data) {\n  (0, _ezq.ezAlert)({\n    title: \"Hint\",\n    body: data.html,\n    button: \"Got it!\"\n  });\n};\n\nvar displayUnlock = function displayUnlock(id) {\n  (0, _ezq.ezQuery)({\n    title: \"Unlock Hint?\",\n    body: \"Are you sure you want to open this hint?\",\n    success: function success() {\n      var params = {\n        target: id,\n        type: \"hints\"\n      };\n\n      _CTFd[\"default\"].api.post_unlock_list({}, params).then(function (response) {\n        if (response.success) {\n          _CTFd[\"default\"].api.get_hint({\n            hintId: id\n          }).then(function (response) {\n            displayHint(response.data);\n          });\n\n          return;\n        }\n\n        (0, _ezq.ezAlert)({\n          title: \"Error\",\n          body: response.errors.score,\n          button: \"Got it!\"\n        });\n      });\n    }\n  });\n};\n\nvar loadHint = function loadHint(id) {\n  _CTFd[\"default\"].api.get_hint({\n    hintId: id\n  }).then(function (response) {\n    if (response.data.content) {\n      displayHint(response.data);\n      return;\n    }\n\n    displayUnlock(id);\n  });\n};\n\n//# sourceURL=webpack:///./CTFd/themes/core/assets/js/pages/challenges.js?");
-
-/***/ })
+})
 
 /******/ });

@@ -6,6 +6,17 @@ import CTFd from "./index";
 import { Modal, Tab, Tooltip } from "bootstrap";
 import highlight from "./theme/highlight";
 
+let challengeRequest = 0;
+let challengeLoad = Promise.resolve();
+
+function releaseOwlPanel() {
+  if (typeof window.resetOwlTimer === "function") {
+    window.resetOwlTimer();
+  }
+  window.owl_last_challenge_id = null;
+  window.owl_manage_owner_user_id = undefined;
+}
+
 function addTargetBlank(html) {
   let dom = new DOMParser();
   let view = dom.parseFromString(html, "text/html");
@@ -95,10 +106,6 @@ Alpine.data("Challenge", () => ({
       console.log(error);
     }
     return styles;
-  },
-
-  async init() {
-    highlight();
   },
 
   async showChallenge() {
@@ -192,6 +199,18 @@ Alpine.data("ChallengeBoard", () => ({
   challenge: null,
 
   async init() {
+    const challengeWindow = document.getElementById("challenge-window");
+    challengeWindow.addEventListener("hide.bs.modal", () => {
+      challengeRequest += 1;
+      releaseOwlPanel();
+    });
+    challengeWindow.addEventListener("hidden.bs.modal", () => {
+      history.replaceState(
+        null,
+        null,
+        window.location.pathname + window.location.search,
+      );
+    });
     this.challenges = await CTFd.pages.challenges.getChallenges();
     this.loaded = true;
 
@@ -259,27 +278,44 @@ Alpine.data("ChallengeBoard", () => ({
   },
 
   async loadChallenge(challengeId) {
-    await CTFd.pages.challenge.displayChallenge(challengeId, challenge => {
-      challenge.data.view = addTargetBlank(challenge.data.view);
-      Alpine.store("challenge").data = challenge.data;
+    const request = ++challengeRequest;
+    releaseOwlPanel();
 
-      // nextTick is required here because we're working in a callback
-      Alpine.nextTick(() => {
-        let modal = Modal.getOrCreateInstance("[x-ref='challengeWindow']");
-        // TODO: Get rid of this private attribute access
-        // See https://github.com/twbs/bootstrap/issues/31266
-        modal._element.addEventListener(
-          "hidden.bs.modal",
-          event => {
-            // Remove location hash
-            history.replaceState(null, null, " ");
-          },
-          { once: true },
-        );
-        modal.show();
-        history.replaceState(null, null, `#${challenge.data.name}-${challengeId}`);
-      });
+    // Challenge scripts share CTFd._internal.challenge, so load them serially.
+    challengeLoad = challengeLoad.catch(() => {}).then(async () => {
+      if (request !== challengeRequest) return;
+      const data = await CTFd.pages.challenges.getChallenge(challengeId);
+      if (request !== challengeRequest) return;
+      CTFd._internal.challenge = {};
+      const hooks = CTFd._functions.challenge;
+      if (hooks.displayChallenge) hooks.displayChallenge(data);
+      await CTFd.utils.ajax.getScript(
+        CTFd.config.urlRoot + data.type_data.scripts.view,
+      );
+      if (request !== challengeRequest) return;
+      const challenge = CTFd._internal.challenge;
+      challenge.data = data;
+      challenge.preRender();
+      if (hooks.renderChallenge) {
+        hooks.renderChallenge(challenge);
+        challenge.postRender();
+        return;
+      }
+      data.view = addTargetBlank(data.view);
+      Alpine.store("challenge").data = data;
+      await new Promise(resolve => Alpine.nextTick(resolve));
+      if (request !== challengeRequest) return;
+      Modal.getOrCreateInstance(
+        document.getElementById("challenge-window"),
+      ).show();
+      history.replaceState(
+        null,
+        null,
+        `#${encodeURIComponent(data.name)}-${challengeId}`,
+      );
+      challenge.postRender();
     });
+    return challengeLoad;
   },
 }));
 

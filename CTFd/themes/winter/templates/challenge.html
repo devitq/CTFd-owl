@@ -93,7 +93,7 @@
               </div>
             {% endif %}
             {% block plugin_additions %}
-						{% endblock %}
+            {% endblock %}
             {% if files %}
               <div class="row challenge-files text-center pb-3">
                 {% for file in files %}
@@ -130,7 +130,7 @@
               <div class="col-12 col-sm-8">
                 {% block input %}
                   <input
-                      id="challenge-id" class="challenge-id" type="hidden"
+                      id="challenge-id" class="challenge-id" name="challenge_id" type="hidden"
                       value="{{ challenge.id }}"
                   >
                   <input

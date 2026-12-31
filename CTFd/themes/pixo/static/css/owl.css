@@ -1,0 +1,89 @@
+.challenge-board-title {
+  font-size: clamp(1.25rem, 6vw, 2.5rem);
+  overflow-wrap: anywhere;
+}
+
+#owl-panel,
+#owl-instances-modal {
+  color: #e8e4f2;
+  font: 1rem/1.6 "Lato", "LatoOffline", sans-serif;
+  overflow-wrap: anywhere;
+}
+
+#owl-panel .text-muted,
+#owl-instances-modal .text-muted {
+  color: #c4b8db !important;
+}
+
+#owl-panel .card-title,
+#owl-instances-modal .modal-title {
+  color: #ff78b6;
+  font-size: 1.1rem;
+}
+
+#owl-panel .card-subtitle {
+  line-height: 1.6;
+}
+
+#owl-panel .card-text {
+  text-align: left;
+}
+
+#owl-panel a,
+html #owl-instances-modal .owl-service a,
+#owl-instances-modal .owl-open-challenge {
+  color: #8dceff;
+}
+
+#owl-panel .btn,
+#owl-instances-modal .btn {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#owl-panel .card-link {
+  margin: .25rem;
+}
+
+#owl-instances-modal .modal-content,
+html #owl-instances-modal .card {
+  background: #1e1637;
+  border-color: #76539b;
+}
+
+#owl-instances-modal .card-body > .d-flex:first-child {
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+}
+
+#owl-instances-modal .owl-actions {
+  flex-wrap: wrap;
+}
+
+html #owl-instances-modal .owl-service {
+  font-size: .9rem;
+  line-height: 1.6;
+  margin-bottom: .5rem;
+}
+
+html #owl-instances-fab {
+  background: #37165d;
+  border: 2px solid #ff78b6;
+  border-radius: 0;
+  z-index: 1030;
+}
+
+@media (max-width: 575px) {
+  #owl-instances-modal .modal-content {
+    padding: 0;
+  }
+
+  #owl-panel {
+    padding: 1rem .5rem;
+  }
+
+  html #owl-instances-modal .owl-instances-grid {
+    padding: 0;
+  }
+}
