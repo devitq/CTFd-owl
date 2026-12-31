@@ -247,6 +247,9 @@ function loadInfo() {
                     ? (response.warm_available ? "Join Shared Instance" : "Start Shared Instance")
                     : "Launch";
                 let extraHtml = "";
+                if (response.orphaned) {
+                    extraHtml = '<div class="alert alert-warning">The host is offline. Launch a new instance to continue.</div>';
+                }
                 let warmRemaining = NaN;
                 if (isShared && response.warm_available) {
                     warmRemaining = parseInt(response.warm_remaining_time);
@@ -327,6 +330,12 @@ function loadInfo() {
                 }
                 panel_html += '<p class="card-text">Services: <br/>';
                 response.containers_data.forEach((container, i) => {
+                    if (container.status !== "running" || container.proxy_status !== "ready") {
+                        panel_html += (i + 1) + ". " + container.status + " · Docker: " + container.docker_status + " · Proxy: " + container.proxy_status + "<br/>";
+                        return;
+                    }
+                    if (!container.port) return;
+                    const address = container.address || response.ip;
                     let comment = "";
                     let conntype = "";
                     let proto = "";
@@ -353,24 +362,25 @@ function loadInfo() {
                     }
 
                     if (connType === "nc") {
-                        panel_html += i + 1 + ". " + conntype + '<a target="_blank" whited>nc ' + response.ip + " " + container.port + "</a>" + comment + "<br/>";
+                        panel_html += i + 1 + ". " + conntype + '<a target="_blank" whited>nc ' + address + " " + container.port + "</a>" + comment + "<br/>";
                     } else if (connType === "telnet") {
-                        panel_html += i + 1 + ". " + conntype + '<a target="_blank" whited>telnet ' + response.ip + " " + container.port + "</a>" + comment + "<br/>";
+                        panel_html += i + 1 + ". " + conntype + '<a target="_blank" whited>telnet ' + address + " " + container.port + "</a>" + comment + "<br/>";
                     } else if (connType === "ssh") {
                         const sshUser = sshUsername && sshUsername !== "" ? sshUsername : "USERNAME";
                         if (sshKey && sshKey !== "") {
                             panel_html +=
-                                i + 1 + ". " + conntype + '<a target="_blank" whited>ssh -i ' + sshKey + " " + sshUser + "@" + response.ip + " -p " + container.port + "</a>";
+                                i + 1 + ". " + conntype + '<a target="_blank" whited>ssh -i ' + sshKey + " " + sshUser + "@" + address + " -p " + container.port + "</a>";
                         } else {
-                            panel_html += i + 1 + ". " + conntype + '<a target="_blank" whited>ssh ' + sshUser + "@" + response.ip + " -p " + container.port + "</a>";
+                            panel_html += i + 1 + ". " + conntype + '<a target="_blank" whited>ssh ' + sshUser + "@" + address + " -p " + container.port + "</a>";
                             if (sshPassword && sshPassword !== "") {
                                 panel_html += "<br/>Password: <code>" + sshPassword + "</code>";
                             }
                         }
                         panel_html += comment + "<br/>";
                     } else {
+                        const urlAddress = address.includes(":") ? "[" + address + "]" : address;
                         panel_html +=
-                            i + 1 + ". " + conntype + '<a href="' + proto + "//" + response.ip + ":" + container.port + '" target="_blank">' + response.ip + ":" + container.port + "</a>" + comment + "<br/>";
+                            i + 1 + ". " + conntype + '<a href="' + proto + "//" + urlAddress + ":" + container.port + '" target="_blank">' + address + ":" + container.port + "</a>" + comment + "<br/>";
                     }
                 });
                 panel_html += "</p>";
@@ -381,9 +391,14 @@ function loadInfo() {
                     '</button>' +
                     '<button type="button" class="btn btn-success card-link" id="owl-button-renew" onclick="CTFd._internal.challenge.renew()">Renew</button>';
                 CTFd.lib.$("#owl-panel").html(panel_html);
-                startOwlPanelCountdown(response.containers_data[0].remaining_time, function (remaining) {
-                    return "Remaining Time: " + remaining + "s";
-                });
+                if (response.containers_data.some((container) => container.status !== "running")) {
+                    resetOwlTimer();
+                    window.t = setInterval(loadInfo, 5000);
+                } else {
+                    startOwlPanelCountdown(response.containers_data[0].remaining_time, function (remaining) {
+                        return "Remaining Time: " + remaining + "s";
+                    });
+                }
             }
         });
 }

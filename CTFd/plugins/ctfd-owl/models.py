@@ -1,4 +1,5 @@
 import datetime
+import json
 
 from CTFd.models import db, Challenges
 
@@ -44,9 +45,6 @@ class MultiDynamicCheckChallenge(DynamicCheckChallenge):
     the container is launched once with ``FLAG1..FLAGN`` env vars and every task
     accepts the flag matching its ``flag_index``.
 
-    Uses single-table inheritance on the ``dynamic_check_challenge`` table, so the
-    extra columns are added best-effort by ``DBUtils.ensure_schema`` for existing
-    installs.
     """
 
     __mapper_args__ = {"polymorphic_identity": "dynamic_check_docker_multi"}
@@ -81,6 +79,10 @@ class OwlContainers(db.Model):
     flag = db.Column(db.String(128), nullable=False)
     instance_mode = db.Column(db.String(32), nullable=False, default="personal")
     idle_since = db.Column(db.DateTime, nullable=True)
+    instance_id = db.Column(db.String(32), db.ForeignKey("owl_instances.id"), nullable=True)
+    service_id = db.Column(db.Integer, db.ForeignKey("owl_service_containers.id"), nullable=True)
+    instance = db.relationship("OwlInstances", lazy="select")
+    service = db.relationship("OwlServiceContainers", lazy="select")
 
     # Extra owl.label.* values for forward-compatible UI/logic (stored as JSON string).
     # Kept as VARCHAR for portable defaults across SQLite/MySQL/Postgres.
@@ -94,6 +96,103 @@ class OwlContainers(db.Model):
 
     def __init__(self, *args, **kwargs):
         super(OwlContainers, self).__init__(**kwargs)
+
+    @property
+    def public_address(self):
+        return self.instance.host.public_address if self.instance else ""
+
+    @property
+    def status(self):
+        return self.instance.status if self.instance else "pending"
+
+    @property
+    def docker_status(self):
+        return self.service.docker_status if self.service else "unknown"
+
+    @property
+    def proxy_status(self):
+        return self.service.proxy_status if self.service else "unknown"
+
+    @property
+    def resource_limits(self):
+        return json.loads(self.service.limits) if self.service else {}
+
+
+class OwlHosts(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    key = db.Column(db.String(80), unique=True, nullable=False)
+    name = db.Column(db.String(128), nullable=False)
+    docker_endpoint = db.Column(db.String(512), nullable=False, unique=True)
+    docker_tls_ca = db.Column(db.String(512), nullable=True)
+    docker_tls_cert = db.Column(db.String(512), nullable=True)
+    docker_tls_key = db.Column(db.String(512), nullable=True)
+    frp_endpoint = db.Column(db.String(512), nullable=False, unique=True)
+    frp_username = db.Column(db.String(128), nullable=False)
+    frp_password_ref = db.Column(db.String(512), nullable=False)
+    frp_config_ref = db.Column(db.String(512), nullable=False)
+    frp_ca_file = db.Column(db.String(512), nullable=True)
+    public_address = db.Column(db.String(255), nullable=False)
+    proxy_network = db.Column(db.String(128), nullable=False, default="ctfd_frp_containers")
+    port_min = db.Column(db.Integer, nullable=False, default=20000)
+    port_max = db.Column(db.Integer, nullable=False, default=20099)
+    max_containers = db.Column(db.Integer, nullable=True)
+    status = db.Column(db.String(24), nullable=False, default="recovering")
+    docker_status = db.Column(db.String(24), nullable=False, default="unknown")
+    proxy_status = db.Column(db.String(24), nullable=False, default="unknown")
+    generation = db.Column(db.Integer, nullable=False, default=0)
+    checked_at = db.Column(db.DateTime, nullable=True)
+    last_error = db.Column(db.String(255), nullable=True)
+    lease_token = db.Column(db.String(32), nullable=True)
+    lease_until = db.Column(db.DateTime, nullable=True)
+    config_digest = db.Column(db.String(64), nullable=True)
+    failures = db.Column(db.Integer, nullable=False, default=0)
+    retry_at = db.Column(db.DateTime, nullable=True)
+
+
+class OwlInstances(db.Model):
+    id = db.Column(db.String(32), primary_key=True)
+    host_id = db.Column(db.Integer, db.ForeignKey("owl_hosts.id"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, nullable=True, index=True)
+    challenge_id = db.Column(db.Integer, nullable=False, index=True)
+    instance_mode = db.Column(db.String(32), nullable=False)
+    generation = db.Column(db.Integer, nullable=False)
+    desired_state = db.Column(db.String(16), nullable=False, default="running")
+    status = db.Column(db.String(24), nullable=False, default="pending")
+    spec = db.Column(db.Text, nullable=False, default="{}")
+    legacy_project = db.Column(db.String(128), nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.datetime.utcnow)
+    last_error = db.Column(db.String(255), nullable=True)
+    host = db.relationship("OwlHosts", lazy="select")
+    services = db.relationship("OwlServiceContainers", lazy="select")
+
+
+class OwlServiceContainers(db.Model):
+    __table_args__ = (
+        db.UniqueConstraint("instance_id", "service_name"),
+        db.UniqueConstraint("host_id", "port"),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    instance_id = db.Column(db.String(32), db.ForeignKey("owl_instances.id"), nullable=False, index=True)
+    host_id = db.Column(db.Integer, db.ForeignKey("owl_hosts.id"), nullable=False)
+    service_name = db.Column(db.String(128), nullable=False)
+    name = db.Column(db.String(255), nullable=False)
+    docker_id = db.Column(db.String(64), nullable=True)
+    image_id = db.Column(db.String(128), nullable=True)
+    docker_status = db.Column(db.String(24), nullable=False, default="pending")
+    health_status = db.Column(db.String(24), nullable=False, default="unknown")
+    proxy_status = db.Column(db.String(24), nullable=False, default="disabled")
+    port = db.Column(db.Integer, nullable=True)
+    target_port = db.Column(db.Integer, nullable=True)
+    limits = db.Column(db.Text, nullable=False, default="{}")
+    removed = db.Column(db.Boolean, nullable=False, default=False)
+
+
+class OwlRuntimeState(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    installation_id = db.Column(db.String(32), nullable=False)
+    revision = db.Column(db.Integer, nullable=False, default=0)
+    cursor = db.Column(db.Integer, nullable=False, default=0)
+    schema_version = db.Column(db.Integer, nullable=False, default=0)
 
 
 class OwlLaunchLocks(db.Model):

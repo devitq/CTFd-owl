@@ -501,7 +501,8 @@
         }
 
         const proto = connType === "https" ? "https" : "http";
-        return { kind: "link", text: `${ip}:${port}`, href: `${proto}://${ip}:${port}` };
+        const address = ip.includes(":") ? `[${ip}]` : ip;
+        return { kind: "link", text: `${ip}:${port}`, href: `${proto}://${address}:${port}` };
     }
 
     function renderServiceLineDom(ip, svc, index) {
@@ -514,6 +515,11 @@
 
         const wrap = document.createElement("div");
         wrap.className = "owl-service";
+        if (svc.status !== "running" || svc.proxy_status !== "ready") {
+            wrap.textContent = `${n}. ${svc.status} · Docker: ${svc.docker_status} · Proxy: ${svc.proxy_status}`;
+            return wrap;
+        }
+        if (!port) return wrap;
 
         const prefix = document.createElement("span");
         prefix.textContent = `${n}. `;
@@ -527,7 +533,7 @@
             wrap.appendChild(typeSpan);
         }
 
-        const cmd = computeServiceCommand(ip, fields, port);
+        const cmd = computeServiceCommand(svc.address || ip, fields, port);
         if (cmd.kind === "link") {
             const a = document.createElement("a");
             a.href = cmd.href;
@@ -627,6 +633,10 @@
         strong.textContent = String(inst.challenge_name || "");
         chalLink.appendChild(strong);
         titleLine.appendChild(chalLink);
+        const statusLine = document.createElement("div");
+        statusLine.className = "text-muted";
+        statusLine.textContent = inst.status || "";
+        left.appendChild(statusLine);
 
         if (inst.instance_mode !== "shared") {
             const ownerLine = document.createElement("div");
@@ -739,9 +749,6 @@
             return;
         }
 
-        const frpIp = String(data.ip || "");
-        const ip = frpIp || "<FRP_IP>";
-
         const grid = document.createElement("div");
         grid.className = "owl-instances-grid";
 
@@ -750,7 +757,7 @@
         grid.appendChild(row);
 
         instances.forEach((inst) => {
-            row.appendChild(createInstanceCardDom(inst, ip));
+            row.appendChild(createInstanceCardDom(inst, String(inst.address || "")));
         });
 
         setModalBodyContent(grid);
@@ -760,6 +767,7 @@
     function startRemainingTicker() {
         stopRemainingTicker();
         let refreshed = false;
+        let ticks = 0;
 
         const modal = document.getElementById("owl-instances-modal");
         if (!modal) return;
@@ -767,7 +775,7 @@
         remainingIntervalId = setInterval(async () => {
             try {
                 const nodes = modal.querySelectorAll(".owl-remaining[data-remaining]");
-                let shouldRefresh = false;
+                let shouldRefresh = ++ticks >= 10;
                 nodes.forEach((n) => {
                     const raw = n.getAttribute("data-remaining");
                     const curr = parseInt(raw);

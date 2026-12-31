@@ -8,9 +8,10 @@ Russian version of this README is available [here](./README-RU.md).
 2. Ports are randomized on each start.
 3. Adapted to "teams" and "users" modes. Instance ownership is always per-user (containers are tied to a user), while the visibility setting controls whether teammates can view and manage each other’s instances.
 4. Both static (plaintext or regex), dynamic, and semi-dynamic (template-based) flags are supported.
-5. `FLAG` env var is always exported into containers on startup: in static mode it is the configured flag, in dynamic/semi-dynamic mode it is a per-instance generated flag.
-6. Everything about a container (including FRP) is configured declaratively using docker-compose labels.
+5. `FLAG` is supplied for task YAML interpolation: in static mode it is the configured flag, in dynamic/semi-dynamic mode it is a per-instance generated flag.
+6. Task containers are configured declaratively using a supported Compose YAML subset and OWL labels, and managed through the Docker API.
 7. Supports different message types (toasts, modals) about container statuses, and works with both old core-based themes and newer ones.
+8. Dedicated hosts configured through YAML or an admin API, capacity-aware round-robin scheduling, failover, and Docker/FRP reconciliation. See [host setup and API documentation](./docs/hosts.md).
 
 ### Labels
 
@@ -39,11 +40,11 @@ networks:
 
 That said, if your challenge has containers `service1` and `service2`, and `service1` makes an HTTP request to `http://service2`, then when multiple participants run the same challenge there may be multiple containers named `service2` in the same network. In that case, Docker DNS can return multiple A records, leading to undefined behavior.
 
-To prevent this, if you make a challenge with multiple services that connect to each other by name, put services that don't need to be proxied into the `CTFD_PRIVATE_NETWORK` network, and don't put them in `net`. `CTFD_PRIVATE_NETWORK` will be replaced with `{prefix}_u{user_id}_c{challenge_id}_{dirname}` while setting up containers.
+For communication between services, attach them to a private network such as `CTFD_PRIVATE_NETWORK`. The runtime creates an instance-specific network with service-name aliases. Proxied services also join `net`, where only unique container aliases are registered.
 
 ## Installation
 
-**REQUIRES: CTFd >= v3.7.7**
+**REQUIRES: CTFd >= v3.7.7, Python >= 3.11**
 
 Install script:
 
@@ -57,12 +58,13 @@ cd <workdir>
 git clone https://github.com/CTFd/CTFd.git -b 3.7.7 # Recommended version, but you can update.
 git clone https://github.com/mscw-infosec/CTFd-owl.git
 cp -r CTFd-owl/* CTFd
-mkdir -p /home/docker
 ```
 
 Please generate random values for sensitive settings such as `SECRET_KEY`, `MYSQL_PASSWORD`, etc. in the `*.yml` you want to use.
 
 To start CTFd, run this command from the CTFd root:
+
+First configure `OWL_FRP_TOKEN`, `OWL_FRP_API_PASSWORD`, and your [hosts](./docs/hosts.md#local-compose-deployment).
 
 ```shell
 docker compose up -d
@@ -99,12 +101,14 @@ docker compose up -d
 |    **Docker Flag Prefix**    |                                               Flag prefix                                                |
 |   **Dynamic Flag Length**    |                      Generated chunk length for fully dynamic flags                                       |
 | **Semi-Dynamic Flag Length** |                    Default length for `$[!gen!]` in semi-dynamic templates                                |
-|      **Docker API URL**      |                           API URL/path (default `unix:///var/run/docker.sock`)                           |
+|      **Hosts**               |                           Docker/FRP endpoints, public addresses and per-host limits                           |
 |   **Max Container Count**    |                           Maximum number of containers (unlimited by default)                            |
 | **Docker Container Timeout** | The maximum running time of the container (it will be automatically destroyed after the time is reached) |
 |    **Max Renewal Times**     |                Maximum container renewal times (cannot be renewed if the number exceeds)                 |
 
 ### FRP Settings
+
+New deployments configure FRP per host on the **Hosts** page or through YAML/API. The legacy FRP settings remain available for imported installations. See [host configuration](./docs/hosts.md).
 
 ![FRP Settings](./assets/ctfd-owl_admin_settings-frp.png)
 
@@ -130,8 +134,8 @@ auth.token = "CHANGE_THIS_TOKEN_TO_RANDOM_VALUE"
 
 webServer.addr = "10.1.0.4"
 webServer.port = 7400
-webServer.user = "admin"
-webServer.password = "admin"
+webServer.user = "{{ .Envs.OWL_FRP_API_USERNAME }}"
+webServer.password = "{{ .Envs.OWL_FRP_API_PASSWORD }}"
 
 transport.tcpMux = false
 transport.poolCount = 1
@@ -144,7 +148,7 @@ transport.poolCount = 1
 - An example of an SSH task is given in `CTFd/plugins/ctfd-owl/source/tasks/ssh-task`.
 - An example of a multitask challenge (one container, several linked tasks and flags) is given in `CTFd/plugins/ctfd-owl/source/tasks/dynamic-multitask`.
 
-In all cases the container receives `FLAG` automatically (see `FLAG=${FLAG}` in the example compose files).
+Expose the supplied flag through the service's environment, as in `FLAG=${FLAG}` in the example task files.
 
 #### Dynamic multitask (`dynamic_check_docker_multi`)
 

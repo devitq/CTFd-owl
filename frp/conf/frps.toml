@@ -1,6 +1,6 @@
 bindPort = 80
 auth.method = "token" 
-auth.token = "random_this"
+auth.token = "{{ .Envs.OWL_FRP_TOKEN }}"
 vhostHTTPPort = 80
 vhostHTTPSPort = 443
 transport.tcpMux = false

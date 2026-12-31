@@ -23,6 +23,7 @@ from CTFd.utils.uploads import delete_file
 from CTFd.utils.user import get_ip
 from .utils.control_utils import ControlUtil
 from .utils.db_utils import DBUtils
+from .utils.runtime import stop_instances
 from .models import (
     DynamicCheckChallenge,
     MultiDynamicCheckChallenge,
@@ -162,6 +163,11 @@ class BaseDynamicCheckValueChallenge(BaseChallenge):
 
     @classmethod
     def delete(cls, challenge):
+        instance_ids = [
+            row.instance_id for row in OwlContainers.query.filter_by(challenge_id=challenge.id).all()
+            if row.instance_id
+        ]
+        stop_instances(instance_ids=instance_ids)
         Fails.query.filter_by(challenge_id=challenge.id).delete()
         Solves.query.filter_by(challenge_id=challenge.id).delete()
         Flags.query.filter_by(challenge_id=challenge.id).delete()
@@ -198,6 +204,8 @@ class BaseDynamicCheckValueChallenge(BaseChallenge):
         if cls.instance_mode == "shared":
             shared_rows = DBUtils.get_shared_container_rows(challenge_id=challenge.id)
             shared_flag_row = shared_rows[0] if shared_rows else None
+            if shared_flag_row and shared_flag_row.status != "running":
+                return False, "Please solve it while the shared instance is running"
 
             has_access = DBUtils.has_active_shared_session(user_id=user_id, challenge_id=challenge.id)
             if shared_flag_row and submission == shared_flag_row.flag:
@@ -209,8 +217,10 @@ class BaseDynamicCheckValueChallenge(BaseChallenge):
                 return False, "Incorrect"
             return False, "Please solve it during the shared instance is running"
 
-        container = OwlContainers.query.filter_by(user_id=user_id, challenge_id=challenge.id).first()
-        subflag = OwlContainers.query.filter_by(flag=submission).first()
+        container = DBUtils.active_container_query().filter_by(user_id=user_id, challenge_id=challenge.id).first()
+        subflag = DBUtils.active_container_query().filter_by(flag=submission).first()
+        if subflag and (subflag.status != "running" or not DBUtils.is_container_alive(subflag)):
+            return False, "Please solve it while the instance is running"
 
         if subflag:
             if int(subflag.challenge_id) != int(challenge.id):

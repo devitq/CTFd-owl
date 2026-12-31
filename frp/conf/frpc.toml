@@ -2,12 +2,12 @@ serverAddr = "frps"
 serverPort = 80
 
 auth.method = "token" 
-auth.token = "random_this"
+auth.token = "{{ .Envs.OWL_FRP_TOKEN }}"
 
 webServer.addr = "10.1.0.4"
 webServer.port = 7400
-webServer.user = "admin"
-webServer.password = "admin"
+webServer.user = "{{ .Envs.OWL_FRP_API_USERNAME }}"
+webServer.password = "{{ .Envs.OWL_FRP_API_PASSWORD }}"
 
 transport.tcpMux = false
 transport.poolCount = 1

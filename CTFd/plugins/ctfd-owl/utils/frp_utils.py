@@ -1,72 +1,97 @@
+import os
+import re
+import tomllib
+from hashlib import sha256
+
 import requests
+import tomli_w
 
-from .db_utils import DBUtils
-from .labels_utils import LabelsUtils
-from ..extensions import log
-from ..models import DynamicCheckChallenge, OwlContainers
+from .host_utils import resolve_secret
 
 
-class FrpUtils:
-    @staticmethod
-    def update_frp_redirect():
-        configs = DBUtils.get_all_configs()
+class FrpClient:
+    def __init__(self, host, installation_id):
+        self.host = host
+        self.installation_id = installation_id
+        self.session = requests.Session()
+        self.session.auth = (host.frp_username, resolve_secret(host.frp_password_ref))
+        self.session.verify = host.frp_ca_file or True
 
-        containers: list[OwlContainers] = DBUtils.get_all_alive_container()
-        output = configs.get("frpc_config_template")
+    def close(self):
+        self.session.close()
 
-        direct_template = "\n\n[[proxies]]\n" + \
-                          "name = \"direct_%s_tcp\"\n" + \
-                          "type = \"tcp\"\n" + \
-                          "localIP = \"%s\"\n" + \
-                          "localPort = %s\n" + \
-                          "remotePort = %s" + \
-                          "\n\n[[proxies]]\n" + \
-                          "name = \"direct_%s_udp\"\n" + \
-                          "type = \"udp\"\n" + \
-                          "localIP = \"%s\"\n" + \
-                          "localPort = %s\n" + \
-                          "remotePort = %s"
+    def request(self, method, path, **kwargs):
+        response = self.session.request(
+            method, self.host.frp_endpoint + path, timeout=(5, 15), allow_redirects=False, **kwargs,
+        )
+        if response.status_code != 200:
+            raise RuntimeError(f"FRP API returned HTTP {response.status_code}")
+        return response
 
-        for c in containers:
-            dynamic_docker_challenge = DynamicCheckChallenge.query \
-                .filter(DynamicCheckChallenge.id == c.challenge_id) \
-                .first_or_404()
-            labels_obj = LabelsUtils.loads_labels(getattr(c, "labels", "{}") or "{}")
-            proxy_port: int | None = None
-            proxy = labels_obj.get("proxy")
-            if isinstance(proxy, dict):
-                port = proxy.get("port")
-                try:
-                    proxy_port = int(port) if port is not None else None
-                except Exception:
-                    proxy_port = None
-            redirect_port = dynamic_docker_challenge.redirect_port if (proxy_port or 0) == 0 else int(proxy_port)
-            container_service_local_ip = c.name
-            output += direct_template % (
-                container_service_local_ip,
-                container_service_local_ip,
-                redirect_port,
-                c.port,
-                container_service_local_ip,
-                container_service_local_ip,
-                redirect_port,
-                c.port
-            )
+    def proxy_name(self, service, protocol):
+        return f"owl_{self.installation_id[:8]}_{service.instance_id}_{service.id}_{protocol}"
 
-        frp_api_ip = configs.get("frpc_direct_ip_address", "frpc")
-        frp_api_port = configs.get("frpc_port", "7400")
-        try:
-            if configs.get("frpc_config_template") is not None:
-                assert requests.put("http://" + frp_api_ip + ":" + frp_api_port + "/api/config", output,
-                                    timeout=5, headers={'Authorization': 'Basic YWRtaW46YWRtaW4='}).status_code == 200
-                assert requests.get("http://" + frp_api_ip + ":" + frp_api_port + "/api/reload",
-                                    timeout=5, headers={'Authorization': 'Basic YWRtaW46YWRtaW4='}).status_code == 200
+    def render(self, services):
+        base = tomllib.loads(resolve_secret(self.host.frp_config_ref))
+
+        def expand(value):
+            if isinstance(value, dict):
+                return {key: expand(item) for key, item in value.items()}
+            if isinstance(value, list):
+                return [expand(item) for item in value]
+            if isinstance(value, str):
+                def replace(match):
+                    result = os.environ.get(match.group(1))
+                    if not result:
+                        raise ValueError("FRP configuration references an unavailable environment variable")
+                    return result
+                return re.sub(r"\{\{\s*\.Envs\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}", replace, value)
+            return value
+
+        base = expand(base)
+        web = base.setdefault("webServer", {})
+        web["user"], web["password"] = self.session.auth
+        base["proxies"] = [
+            {
+                "name": self.proxy_name(service, protocol),
+                "type": protocol,
+                "localIP": service.name,
+                "localPort": service.target_port,
+                "remotePort": service.port,
+            }
+            for service in sorted(services, key=lambda row: row.id)
+            for protocol in ("tcp", "udp")
+        ]
+        return tomli_w.dumps(base)
+
+    def reconcile(self, services, guard):
+        config = self.render(services)
+        digest = sha256(config.encode()).hexdigest()
+        current = self.request("GET", "/api/config").text
+        if current != config:
+            guard()
+            self.request("PUT", "/api/config", data=config.encode(), headers={"Content-Type": "text/plain"})
+        if current != config or self.host.config_digest != digest:
+            guard()
+            self.request("GET", "/api/reload")
+            self.host.config_digest = digest
+        guard()
+        response = self.request("GET", "/api/status").json()
+        if not isinstance(response, dict):
+            raise ValueError("Invalid FRP status response")
+        statuses = {}
+        for protocol in ("tcp", "udp"):
+            for proxy in response.get(protocol) or []:
+                statuses[proxy["name"]] = proxy.get("status", "unknown")
+        expected = {self.proxy_name(service, protocol) for service in services for protocol in ("tcp", "udp")}
+        if any(name not in expected and status != "closed" for name, status in statuses.items()):
+            self.host.config_digest = None
+            raise RuntimeError("FRP is still removing stale proxies")
+        for service in services:
+            observed = [statuses.get(self.proxy_name(service, protocol)) for protocol in ("tcp", "udp")]
+            if all(status == "running" for status in observed):
+                service.proxy_status = "ready"
+            elif any(status in ("start error", "error", "closed") for status in observed):
+                service.proxy_status = "error"
             else:
-                pass
-        except Exception as e:
-            import traceback
-            log("owl",
-                '[ERROR] frp reload: {err}',
-                err=traceback.format_exc()
-                )
-            pass
+                service.proxy_status = "pending"

@@ -33,15 +33,7 @@
 				name="docker_semi_dynamic_flag_length" value="{{ configs.get("docker_semi_dynamic_flag_length", "6" )
 				}}">
 		</div>
-		<div class="form-group">
-			<label>
-				Docker APIs URL
-				<small class="form-text text-muted">
-					Docker APIs URL to connect. (Separated by commas)
-				</small>
-			</label>
-			<input type="text" class="form-control" id="docker-api-url" name="docker_api_url" value="{{ configs.get("docker_api_url") }}">
-		</div>
+		<p>Configure Docker endpoints and per-host limits on the <a href="{{ url_for('ctfd-owl.hosts') }}">Hosts</a> page</p>
 		<div class="form-group">
 			<label>
 				Max Container Count

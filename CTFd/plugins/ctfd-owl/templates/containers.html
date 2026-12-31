@@ -72,6 +72,9 @@
 							<th class="sort-col text-center"><b>User</b></th>
 						{% endif %}
 						<th class="sort-col text-center"><b>Challenge</b></th>
+						<th class="text-center"><b>Host / status</b></th>
+						<th class="text-center"><b>Docker / proxy</b></th>
+						<th class="text-center"><b>Resource limits</b></th>
 						<th class="text-center"><b>Access Method</b></th>
 						<th class="text-center"><b>Flag</b></th>
 						<th class="sort-col text-center"><b>Startup Time</b></th>
@@ -131,8 +134,13 @@
                                 </a>
 							</td>
 							<td class="text-center">
-								{{ container.challenge.redirect_type }}&nbsp;
-								<svg class="click-copy" data-copy="{% if container.challenge.redirect_type == 'http' %}{% if configs.get('frp_http_port', "80") == "80" %}{{ "http://" + container.uuid + configs.get('frp_http_domain_suffix', "") }}{% else %}{{ "http://" + container.uuid + configs.get('frp_http_domain_suffix', "") + ":" + configs.get('frp_http_port', "80")}}{% endif %}{% else %}{{ configs.get('frp_direct_ip_address', "")}}:{{ container.port }}{% endif %}"
+								{{ container.instance.host.name }} / {{ container.status }}
+							</td>
+							<td class="text-center">{{ container.docker_status }} / {{ container.proxy_status }}</td>
+							<td class="text-center"><code>{{ container.resource_limits | tojson }}</code></td>
+							<td class="text-center">
+								{{ container.public_address }}:{{ container.port }}&nbsp;
+								<svg class="click-copy" data-copy="{{ container.public_address }}:{{ container.port }}"
 									height="24" width="24" style="cursor: pointer;">
 									<use xlink:href="#copy" />
 								</svg>

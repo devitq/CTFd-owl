@@ -2,7 +2,7 @@ import datetime
 
 from CTFd.models import db
 from sqlalchemy import distinct
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy import inspect
 from sqlalchemy.schema import CreateColumn, DDL
 
@@ -13,10 +13,16 @@ from ..models import (
     OwlContainers,
     OwlLaunchLocks,
     OwlSharedSessions,
+    OwlInstances,
+    OwlServiceContainers,
 )
 
 
 class DBUtils:
+    @staticmethod
+    def active_container_query():
+        return OwlContainers.query.filter(OwlContainers.instance.has(desired_state="running"))
+
     @staticmethod
     def utcnow():
         return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
@@ -39,57 +45,32 @@ class DBUtils:
             return False
 
         # Build the column definition from SQLAlchemy metadata instead of hardcoding SQL types/defaults.
-        column_ddl = str(CreateColumn(table.c[column_name].copy()).compile(dialect=db.engine.dialect))
+        column = table.c[column_name].copy()
+        column.nullable = True
+        column_ddl = str(CreateColumn(column).compile(dialect=db.engine.dialect))
         table_name = db.engine.dialect.identifier_preparer.quote(table.name)
         statement = DDL(f"ALTER TABLE {table_name} ADD COLUMN {column_ddl}")
-        with db.engine.begin() as conn:
-            conn.execute(statement)
+        try:
+            with db.engine.begin() as conn:
+                conn.execute(statement)
+        except DBAPIError:
+            if column_name not in {c["name"] for c in inspect(db.engine).get_columns(table.name)}:
+                raise
         return True
 
     @staticmethod
     def ensure_schema():
-        """Ensure plugin tables have expected columns.
-
-        Note: `db.create_all()` does not add new columns to existing tables.
-        This performs a small, best-effort migration for backward compatibility.
-        """
-        try:
-            DBUtils._ensure_column(OwlContainers.__table__, "labels")
-            DBUtils._ensure_column(OwlContainers.__table__, "instance_mode")
-            DBUtils._ensure_column(OwlContainers.__table__, "idle_since")
-
-            with db.engine.begin() as conn:
-                conn.execute(
-                    OwlContainers.__table__.update()
-                    .where(OwlContainers.__table__.c.labels.is_(None))
-                    .values(labels="{}")
-                )
-                conn.execute(
-                    OwlContainers.__table__.update()
-                    .where(OwlContainers.__table__.c.instance_mode.is_(None))
-                    .values(instance_mode="personal")
-                )
-        except Exception:
-            pass
-
-        try:
-            DBUtils._ensure_column(DynamicCheckChallenge.__table__, "instance_mode")
-            with db.engine.begin() as conn:
-                conn.execute(
-                    DynamicCheckChallenge.__table__.update()
-                    .where(DynamicCheckChallenge.__table__.c.instance_mode.is_(None))
-                    .values(instance_mode="personal")
-                )
-        except Exception:
-            pass
-
-        # Multitask columns live on the same (single-table inheritance) table.
-        try:
-            DBUtils._ensure_column(DynamicCheckChallenge.__table__, "parent_id")
-            DBUtils._ensure_column(DynamicCheckChallenge.__table__, "flag_index")
-            DBUtils._ensure_column(DynamicCheckChallenge.__table__, "flag_count")
-        except Exception:
-            pass
+        for field in ("labels", "instance_mode", "idle_since", "instance_id", "service_id"):
+            DBUtils._ensure_column(OwlContainers.__table__, field)
+        for field in ("instance_mode", "parent_id", "flag_index", "flag_count"):
+            DBUtils._ensure_column(DynamicCheckChallenge.__table__, field)
+        with db.engine.begin() as conn:
+            for table, field, value in (
+                (OwlContainers.__table__, "labels", "{}"),
+                (OwlContainers.__table__, "instance_mode", "personal"),
+                (DynamicCheckChallenge.__table__, "instance_mode", "personal"),
+            ):
+                conn.execute(table.update().where(table.c[field].is_(None)).values({field: value}))
 
     @staticmethod
     def get_all_configs():
@@ -143,7 +124,7 @@ class DBUtils:
     @staticmethod
     def get_current_containers(user_id):
         """Get all containers for a owner user_id."""
-        q = db.session.query(OwlContainers)
+        q = DBUtils.active_container_query()
         q = q.filter(OwlContainers.user_id == user_id)
         records = q.all()
         if len(records) == 0:
@@ -154,7 +135,7 @@ class DBUtils:
     @staticmethod
     def get_current_containers_for_challenge(user_id, challenge_id):
         """Get all containers (service rows) for a given owner and challenge."""
-        q = db.session.query(OwlContainers)
+        q = DBUtils.active_container_query()
         q = q.filter(OwlContainers.user_id == user_id)
         q = q.filter(OwlContainers.challenge_id == challenge_id)
         records = q.all()
@@ -213,7 +194,7 @@ class DBUtils:
         """Get all container rows for a given owner across a multitask group's challenge ids."""
         if not challenge_ids:
             return None
-        q = db.session.query(OwlContainers)
+        q = DBUtils.active_container_query()
         q = q.filter(OwlContainers.user_id == user_id)
         q = q.filter(OwlContainers.challenge_id.in_(list(challenge_ids)))
         records = q.all()
@@ -226,7 +207,7 @@ class DBUtils:
         """Extend container lifetime across a multitask group and increment renew_count."""
         if not challenge_ids:
             return
-        q = db.session.query(OwlContainers)
+        q = DBUtils.active_container_query()
         q = q.filter(OwlContainers.user_id == user_id)
         q = q.filter(OwlContainers.challenge_id.in_(list(challenge_ids)))
         records = q.all()
@@ -247,7 +228,7 @@ class DBUtils:
     @staticmethod
     def renew_current_container(user_id):
         """Extend container lifetime and increment renew_count."""
-        q = db.session.query(OwlContainers)
+        q = DBUtils.active_container_query()
         q = q.filter(OwlContainers.user_id == user_id)
         # q = q.filter(OwlContainers.challenge_id == challenge_id)
         records = q.all()
@@ -270,7 +251,7 @@ class DBUtils:
     @staticmethod
     def renew_current_container_for_challenge(user_id, challenge_id):
         """Extend container lifetime for a specific challenge and increment renew_count."""
-        q = db.session.query(OwlContainers)
+        q = DBUtils.active_container_query()
         q = q.filter(OwlContainers.user_id == user_id)
         q = q.filter(OwlContainers.challenge_id == challenge_id)
         records = q.all()
@@ -301,7 +282,7 @@ class DBUtils:
         timeout = DBUtils.get_docker_timeout(configs)
         threshold = DBUtils.utcnow() - datetime.timedelta(seconds=timeout)
 
-        q = db.session.query(distinct(OwlContainers.docker_id))
+        q = DBUtils.active_container_query().with_entities(distinct(OwlContainers.docker_id))
         q = q.filter(OwlContainers.user_id == user_id)
         q = q.filter(OwlContainers.instance_mode != "shared")
         q = q.filter(OwlContainers.start_time >= threshold)
@@ -318,7 +299,7 @@ class DBUtils:
         timeout = DBUtils.get_docker_timeout(configs)
         threshold = DBUtils.utcnow() - datetime.timedelta(seconds=timeout)
 
-        q = db.session.query(OwlContainers.user_id, OwlContainers.docker_id).distinct()
+        q = DBUtils.active_container_query().with_entities(OwlContainers.user_id, OwlContainers.docker_id).distinct()
         q = q.filter(OwlContainers.user_id.in_(user_ids))
         q = q.filter(OwlContainers.instance_mode != "shared")
         q = q.filter(OwlContainers.start_time >= threshold)
@@ -357,20 +338,23 @@ class DBUtils:
     def get_all_expired_container():
         """Get all expired containers."""
         configs = DBUtils.get_all_configs()
-        rows = DBUtils.get_all_container()
+        rows = DBUtils.active_container_query().all()
         return [row for row in rows if DBUtils.is_container_expired(row, configs)]
 
     @staticmethod
     def get_all_alive_container():
         """Get all alive containers."""
         configs = DBUtils.get_all_configs()
-        rows = DBUtils.get_all_container()
+        rows = DBUtils.active_container_query().all()
         return [row for row in rows if DBUtils.is_container_alive(row, configs)]
 
     @staticmethod
     def get_all_alive_container_for_mode(instance_mode=None):
         """Alive containers, optionally filtered by instance_mode ('personal'/'shared')."""
-        rows = DBUtils.get_all_alive_container()
+        rows = list({
+            row.service_id: row for row in reversed(DBUtils.get_all_container())
+            if row.instance and row.status != "stopped"
+        }.values())
         if instance_mode is None:
             return rows
         normalized_mode = str(instance_mode or "").strip().lower()
@@ -386,8 +370,7 @@ class DBUtils:
 
     @staticmethod
     def get_all_container_count():
-        q = db.session.query(OwlContainers)
-        return q.count()
+        return OwlServiceContainers.query.filter_by(removed=False).count()
 
     @staticmethod
     def get_all_alive_container_page(page_start, page_end):
@@ -403,7 +386,10 @@ class DBUtils:
 
     @staticmethod
     def get_all_alive_container_count():
-        return len(DBUtils.get_all_alive_container())
+        return OwlServiceContainers.query.join(OwlInstances).filter(
+            OwlInstances.desired_state == "running",
+            OwlServiceContainers.removed.is_(False),
+        ).count()
 
     @staticmethod
     def get_all_alive_container_count_for_mode(instance_mode=None):
@@ -412,7 +398,7 @@ class DBUtils:
     @staticmethod
     def get_shared_container_rows(challenge_id):
         rows = (
-            db.session.query(OwlContainers)
+            DBUtils.active_container_query()
             .filter(OwlContainers.challenge_id == challenge_id)
             .filter(OwlContainers.instance_mode == "shared")
             .order_by(OwlContainers.start_time.desc(), OwlContainers.id.desc())
@@ -554,6 +540,10 @@ class DBUtils:
 
     @staticmethod
     def is_container_alive(container, configs=None):
+        if not container.instance or container.instance.desired_state != "running":
+            return False
+        if container.status in ("pending", "starting"):
+            return True
         cfg = configs or DBUtils.get_all_configs()
         now = DBUtils.utcnow()
         instance_mode = str(getattr(container, "instance_mode", "personal") or "personal").lower()
@@ -572,4 +562,8 @@ class DBUtils:
 
     @staticmethod
     def is_container_expired(container, configs=None):
-        return not DBUtils.is_container_alive(container=container, configs=configs)
+        return (
+            container.instance is not None
+            and container.instance.desired_state == "running"
+            and not DBUtils.is_container_alive(container=container, configs=configs)
+        )
