@@ -2,8 +2,8 @@
 
 {% block name %}
 <div class="alert alert-secondary" role="alert">
-    This challenge uses one shared on-demand instance for all players. After the last disconnect, it remains available for
-    the configured idle timeout before auto-destruction.
+    This challenge uses one shared on-demand instance for all players<br>
+    After the last disconnect, it remains available for the configured idle timeout before auto-destruction
 </div>
 <div class="form-group">
     <label for="dirname">Dirname<br>
@@ -28,7 +28,8 @@
         <option value="dynamic_check_docker_shared" {% if challenge.type=="dynamic_check_docker_shared" %}selected{% endif %}>Shared (one common instance)</option>
     </select>
     <small class="form-text text-muted">
-        Switching mode destroys running instances of this challenge. Refresh the page after saving to load the new mode's form.
+        Switching mode destroys running instances of this challenge<br>
+        Refresh the page after saving to load the new mode's form
     </small>
 </div>
 <div class="form-group">
@@ -44,7 +45,7 @@
 <div class="form-group">
     <label for="value">Current Value<br>
         <small class="form-text text-muted">
-            This is how many points the challenge is worth right now.
+            This is how many points the challenge is worth right now
         </small>
     </label>
     <input type="number" class="form-control chal-value" name="value" value="{{ challenge.value }}" disabled>
@@ -53,7 +54,7 @@
 <div class="form-group">
     <label for="initial">Initial Value<br>
         <small class="form-text text-muted">
-            This is how many points the challenge was worth initially.
+            This is how many points the challenge was worth initially
         </small>
     </label>
     <input type="number" class="form-control chal-initial" name="initial" value="{{ challenge.initial }}" required>
@@ -65,7 +66,7 @@
             The amount of solves before the challenge reaches its minimum value (minimum 1)
         </small>
     </label>
-    <input type="number" class="form-control chal-decay" name="decay" value="{{ challenge.decay }}" required>
+    <input type="number" class="form-control chal-decay" name="decay" min="1" value="{{ challenge.decay }}" required>
 </div>
 
 <div class="form-group">

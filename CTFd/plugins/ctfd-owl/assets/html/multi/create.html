@@ -2,11 +2,12 @@
 
 {% block header %}
 <div class="alert alert-secondary" role="alert">
-    Dynamic multitask challenges launch a single container that backs several linked tasks.
+    Dynamic multitask challenges launch a single container that backs several linked tasks<br>
     Each task gets its own dynamic flag, injected into the container as
-    <code>FLAG1</code>, <code>FLAG2</code>, ... <code>FLAGN</code>. Creating this parent task
+    <code>FLAG1</code> through <code>FLAGN</code><br>
+    Creating this parent task
     auto-creates the remaining child tasks (they inherit the parent's visibility state); you can
-    add, remove or edit them afterwards.
+    add, remove or edit them afterwards
 </div>
 {% endblock %}
 
@@ -28,7 +29,7 @@
     </select>
     <small class="form-text text-muted">
         For <b>static</b>, add a CTFd flag to <em>each</em> task in the group; that task's flag is
-        injected as its <code>FLAG&lt;index&gt;</code> and is what solves it.
+        injected as its <code>FLAG&lt;index&gt;</code> and is what solves it
     </small>
 </div>
 
@@ -36,8 +37,9 @@
 <div class="form-group">
     <label for="flag_count">Number of flags / tasks<br>
         <small class="form-text text-muted">
-            How many linked tasks (and dynamic flags) this group has. The compose must expose
-            FLAG1..FLAG&lt;N&gt;. This parent is task #1; the rest are created automatically.
+            How many linked tasks (and dynamic flags) this group has<br>
+            The compose must expose FLAG1 through FLAG&lt;N&gt;<br>
+            This parent is task #1; the rest are created automatically
         </small>
     </label>
     <input type="number" class="form-control" name="flag_count" value="3" min="1" placeholder="Enter number of flags">
@@ -59,7 +61,7 @@
 <div class="form-group">
     <label for="value">Initial Value<br>
         <small class="form-text text-muted">
-            This is how many points the challenge is worth initially.
+            This is how many points the challenge is worth initially
         </small>
     </label>
     <input type="number" class="form-control" name="value" placeholder="Enter value" required>
@@ -71,7 +73,7 @@
             The amount of solves before the challenge reaches its minimum value (minimum 1)
         </small>
     </label>
-    <input type="number" class="form-control" name="decay" placeholder="Enter decay limit" required>
+    <input type="number" class="form-control" name="decay" min="1" placeholder="Enter decay limit" required>
 </div>
 
 <div class="form-group">

@@ -70,6 +70,7 @@ def _serialize_container_rows(rows, configs):
             "address": container.public_address,
             "status": container.status,
             "docker_status": container.docker_status,
+            "health_status": container.health_status,
             "proxy_status": container.proxy_status,
         })
     return data
@@ -404,7 +405,7 @@ def load(app):
             owner_user_id = viewer_id
 
             if ControlUtil.frequency_limit():
-                return jsonify({'success': False, 'msg': 'Frequency limit, You should wait at least 1 min.'})
+                return jsonify({'success': False, 'msg': 'Frequency limit, wait at least 1 second'})
 
             challenge_id = request.args.get('challenge_id', type=int)
             ControlUtil.check_challenge(challenge_id, viewer_id)
@@ -418,7 +419,7 @@ def load(app):
             if instance_mode == "shared":
                 lock_user_id = -int(challenge_id)
                 if not DBUtils.acquire_launch_lock(user_id=lock_user_id, challenge_id=challenge_id, ttl_seconds=120):
-                    return jsonify({'success': False, 'msg': 'Shared instance launch already in progress. Please wait.'})
+                    return jsonify({'success': False, 'msg': 'Shared instance launch already in progress, please wait'})
 
                 try:
                     shared_rows = DBUtils.get_shared_container_rows(challenge_id=challenge_id)
@@ -432,12 +433,12 @@ def load(app):
                     if shared_rows:
                         DBUtils.touch_shared_session(user_id=viewer_id, challenge_id=challenge_id)
                         DBUtils.touch_shared_container(challenge_id=challenge_id, increment_renew=False)
-                        return jsonify({'success': True, 'msg': 'Connected to the shared instance.'})
+                        return jsonify({'success': True, 'msg': 'Connected to the shared instance'})
 
                     current_count = DBUtils.get_all_alive_container_count()
                     if configs.get("docker_max_container_count") not in (None, "", "None"):
                         if int(configs.get("docker_max_container_count")) <= int(current_count):
-                            return jsonify({'success': False, 'msg': 'Max container count exceed.'})
+                            return jsonify({'success': False, 'msg': 'Maximum container count exceeded'})
 
                     try:
                         result = ControlUtil.new_container(
@@ -448,13 +449,13 @@ def load(app):
                         )
                         if isinstance(result, bool):
                             DBUtils.touch_shared_session(user_id=viewer_id, challenge_id=challenge_id)
-                            return jsonify({'success': True, 'status': 'pending', 'msg': 'Shared instance deployment queued.'}), 202
+                            return jsonify({'success': True, 'status': 'pending', 'msg': 'Shared instance deployment queued'}), 202
                         else:
                             return jsonify({'success': False, 'msg': str(result)})
                     except Exception as e:
                         return jsonify({
                             'success': False,
-                            'msg': 'Failed when launch shared instance, please contact with the admin. Error Type:{} Error msg:{}'.format(
+                            'msg': 'Failed to launch shared instance, please contact the admin (Error type: {} Error message: {})'.format(
                                 e.__class__.__name__, e
                             )
                         })
@@ -463,13 +464,13 @@ def load(app):
 
             # Prevent concurrent launches per owner.
             if not DBUtils.acquire_launch_lock(user_id=owner_user_id, challenge_id=challenge_id, ttl_seconds=120):
-                return jsonify({'success': False, 'msg': 'Instance launch already in progress. Please wait.'})
+                return jsonify({'success': False, 'msg': 'Instance launch already in progress, please wait'})
 
             try:
                 # Disallow duplicate instance for the same challenge.
                 exist_for_chal = ControlUtil.get_container_for_challenge(user_id=owner_user_id, challenge_id=challenge_id)
                 if exist_for_chal:
-                    return jsonify({'success': False, 'msg': 'You already have an instance for this challenge.'})
+                    return jsonify({'success': False, 'msg': 'You already have an instance for this challenge'})
 
                 ctfd_user_mode = get_config('user_mode')
 
@@ -479,7 +480,7 @@ def load(app):
                 if max_per_user > 0:
                     alive_for_user = DBUtils.get_alive_instance_count_for_user(user_id=owner_user_id)
                     if alive_for_user >= max_per_user:
-                        return jsonify({'success': False, 'msg': f'Max instances per user exceed ({max_per_user}).'})
+                        return jsonify({'success': False, 'msg': f'Maximum instances per user exceeded ({max_per_user})'})
 
                 # Enforce per-team max instances (alive) when user is in a team.
                 # Default is "auto" = team size.
@@ -496,24 +497,24 @@ def load(app):
                         if max_per_team > 0:
                             alive_for_team = DBUtils.get_alive_instance_count_for_team(member_ids)
                             if alive_for_team >= max_per_team:
-                                return jsonify({'success': False, 'msg': f'Max instances per team exceed ({max_per_team}).'})
+                                return jsonify({'success': False, 'msg': f'Maximum instances per team exceeded ({max_per_team})'})
 
                 current_count = DBUtils.get_all_alive_container_count()
                 # print(configs.get("docker_max_container_count"))
                 if configs.get("docker_max_container_count") not in (None, "", "None"):
                     if int(configs.get("docker_max_container_count")) <= int(current_count):
-                        return jsonify({'success': False, 'msg': 'Max container count exceed.'})
+                        return jsonify({'success': False, 'msg': 'Maximum container count exceeded'})
 
                 try:
                     result = ControlUtil.new_container(user_id=owner_user_id, challenge_id=challenge_id,
                                                        prefix=configs.get("docker_flag_prefix"))
                     if isinstance(result, bool):
-                        return jsonify({'success': True, 'status': 'pending', 'msg': 'Your instance deployment is queued.'}), 202
+                        return jsonify({'success': True, 'status': 'pending', 'msg': 'Your instance deployment is queued'}), 202
                     else:
                         return jsonify({'success': False, 'msg': str(result)})
                 except Exception as e:
                     return jsonify({'success': False,
-                                    'msg': 'Failed when launch instance, please contact with the admin. Error Type:{} Error msg:{}'.format(
+                                    'msg': 'Failed to launch instance, please contact the admin (Error type: {} Error message: {})'.format(
                                         e.__class__.__name__, e)})
             finally:
                 DBUtils.release_launch_lock(user_id=owner_user_id)
@@ -531,7 +532,7 @@ def load(app):
         challenge_id = request.args.get('challenge_id', type=int)
 
         if ControlUtil.frequency_limit():
-            return jsonify({'success': False, 'msg': 'Frequency limit, You should wait at least 1 min.'})
+            return jsonify({'success': False, 'msg': 'Frequency limit, wait at least 1 second'})
 
         configs = DBUtils.get_all_configs()
         ctfd_user_mode = get_config('user_mode')
@@ -540,33 +541,33 @@ def load(app):
         if _challenge_instance_mode(challenge) == "shared":
             shared_rows = DBUtils.get_shared_container_rows(challenge_id=challenge_id)
             if not shared_rows:
-                return jsonify({'success': False, 'msg': 'Shared instance not found.'})
+                return jsonify({'success': False, 'msg': 'Shared instance not found'})
 
             DBUtils.remove_shared_session(user_id=viewer_id, challenge_id=challenge_id)
             active_users = DBUtils.get_active_shared_session_count(challenge_id=challenge_id, configs=configs)
             if active_users > 0:
                 return jsonify({
                     'success': True,
-                    'msg': 'Disconnected from the shared instance. Other players are still using it.',
+                    'msg': 'Disconnected from the shared instance; other players are still using it',
                 })
 
             DBUtils.mark_shared_container_idle(challenge_id=challenge_id)
             warm_remaining = DBUtils.get_shared_idle_timeout(configs)
             return jsonify({
                 'success': True,
-                'msg': f'Disconnected from the shared instance. It will remain available for about {warm_remaining}s.',
+                'msg': f'Disconnected from the shared instance; it will remain available for about {warm_remaining}s',
             })
 
         owner_user_id = request.args.get('owner_user_id', type=int) or base_owner_user_id
         if effective_mode == 'teams' and ctfd_user_mode == 'teams' and viewer_team_id and int(owner_user_id) != int(viewer_id):
             target = Users.query.filter_by(id=owner_user_id).first()
             if not target or target.team_id != viewer_team_id:
-                return jsonify({'success': False, 'msg': 'Invalid instance owner.'})
+                return jsonify({'success': False, 'msg': 'Invalid instance owner'})
         else:
             owner_user_id = base_owner_user_id
 
         if ControlUtil.destroy_container_for_challenge(user_id=owner_user_id, challenge_id=challenge_id):
-            return jsonify({'success': True, 'msg': 'Instance cleanup queued.'}), 202
+            return jsonify({'success': True, 'msg': 'Instance cleanup queued'}), 202
         return jsonify({'success': False, 'msg': 'Failed when destroy instance, please contact with the admin!'})
 
     @owl_blueprint.route('/container', methods=['PATCH'])
@@ -578,7 +579,7 @@ def load(app):
         effective_mode = get_mode()
         base_owner_user_id = viewer_id
         if ControlUtil.frequency_limit():
-            return jsonify({'success': False, 'msg': 'Frequency limit, You should wait at least 1 min.'})
+            return jsonify({'success': False, 'msg': 'Frequency limit, wait at least 1 second'})
 
         configs = DBUtils.get_all_configs()
         challenge_id = request.args.get('challenge_id', type=int)
@@ -590,37 +591,37 @@ def load(app):
         if _challenge_instance_mode(challenge) == "shared":
             shared_rows = DBUtils.get_shared_container_rows(challenge_id=challenge_id)
             if shared_rows is None or not DBUtils.is_container_alive(shared_rows[0], configs):
-                return jsonify({'success': False, 'msg': 'Shared instance not found.'})
+                return jsonify({'success': False, 'msg': 'Shared instance not found'})
             if shared_rows[0].status != "running":
-                return jsonify({'success': False, 'msg': 'Shared instance is not running.'}), 409
+                return jsonify({'success': False, 'msg': 'Shared instance is not running'}), 409
             if not DBUtils.has_active_shared_session(user_id=viewer_id, challenge_id=challenge_id, configs=configs):
-                return jsonify({'success': False, 'msg': 'Join the shared instance before renewing it.'})
+                return jsonify({'success': False, 'msg': 'Join the shared instance before renewing it'})
             if shared_rows[0].renew_count >= docker_max_renew_count:
-                return jsonify({'success': False, 'msg': 'Max renewal times exceed.'})
+                return jsonify({'success': False, 'msg': 'Maximum renewals exceeded'})
 
             DBUtils.touch_shared_session(user_id=viewer_id, challenge_id=challenge_id)
             DBUtils.touch_shared_container(challenge_id=challenge_id, increment_renew=True)
-            return jsonify({'success': True, 'msg': 'Shared instance has been renewed.'})
+            return jsonify({'success': True, 'msg': 'Shared instance has been renewed'})
 
         owner_user_id = request.args.get('owner_user_id', type=int) or base_owner_user_id
         if effective_mode == 'teams' and ctfd_user_mode == 'teams' and viewer_team_id and int(owner_user_id) != int(viewer_id):
             target = Users.query.filter_by(id=owner_user_id).first()
             if not target or target.team_id != viewer_team_id:
-                return jsonify({'success': False, 'msg': 'Invalid instance owner.'})
+                return jsonify({'success': False, 'msg': 'Invalid instance owner'})
         else:
             owner_user_id = base_owner_user_id
 
         containers: list[OwlContainers] = DBUtils.get_current_containers_for_challenge(user_id=owner_user_id, challenge_id=challenge_id)
         if containers is None:
-            return jsonify({'success': False, 'msg': 'Instance not found.'})
+            return jsonify({'success': False, 'msg': 'Instance not found'})
         if containers[0].status != "running":
-            return jsonify({'success': False, 'msg': 'Instance is not running.'}), 409
+            return jsonify({'success': False, 'msg': 'Instance is not running'}), 409
         if containers[0].renew_count >= docker_max_renew_count:
-            return jsonify({'success': False, 'msg': 'Max renewal times exceed.'})
+            return jsonify({'success': False, 'msg': 'Maximum renewals exceeded'})
 
         ControlUtil.expired_container_for_challenge(user_id=owner_user_id, challenge_id=challenge_id)
 
-        return jsonify({'success': True, 'msg': 'Your instance has been renewed.'})
+        return jsonify({'success': True, 'msg': 'Your instance has been renewed'})
 
     @owl_blueprint.route('/instances', methods=['GET'])
     @authed_only
@@ -680,6 +681,7 @@ def load(app):
                 'address': r.public_address,
                 'status': r.status,
                 'docker_status': r.docker_status,
+                'health_status': r.health_status,
                 'proxy_status': r.proxy_status,
             })
 
@@ -712,6 +714,7 @@ def load(app):
                     'address': row.public_address,
                     'status': row.status,
                     'docker_status': row.docker_status,
+                    'health_status': row.health_status,
                     'proxy_status': row.proxy_status,
                 })
 
@@ -745,5 +748,9 @@ def load(app):
         scheduler.add_job(
             id='owl-auto-clean', func=auto_clean_container, trigger="interval",
             seconds=10, max_instances=1, coalesce=True,
+        )
+        scheduler.add_job(
+            id='owl-provision', func=reconcile_all, args=[app, True], trigger="interval",
+            seconds=1, max_instances=1, coalesce=True,
         )
         print("[CTFd Owl] Started successfully")

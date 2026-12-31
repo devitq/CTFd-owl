@@ -110,6 +110,10 @@ class OwlContainers(db.Model):
         return self.service.docker_status if self.service else "unknown"
 
     @property
+    def health_status(self):
+        return self.service.health_status if self.service else "unknown"
+
+    @property
     def proxy_status(self):
         return self.service.proxy_status if self.service else "unknown"
 

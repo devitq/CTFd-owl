@@ -1,5 +1,6 @@
 import os
 import re
+import time
 import tomllib
 from hashlib import sha256
 
@@ -7,6 +8,10 @@ import requests
 import tomli_w
 
 from .host_utils import resolve_secret
+
+
+PROXY_SETTLE_TIMEOUT = 0.5
+PROXY_STATUS_INTERVAL = 0.05
 
 
 class FrpClient:
@@ -75,23 +80,32 @@ class FrpClient:
             guard()
             self.request("GET", "/api/reload")
             self.host.config_digest = digest
-        guard()
-        response = self.request("GET", "/api/status").json()
-        if not isinstance(response, dict):
-            raise ValueError("Invalid FRP status response")
-        statuses = {}
-        for protocol in ("tcp", "udp"):
-            for proxy in response.get(protocol) or []:
-                statuses[proxy["name"]] = proxy.get("status", "unknown")
         expected = {self.proxy_name(service, protocol) for service in services for protocol in ("tcp", "udp")}
-        if any(name not in expected and status != "closed" for name, status in statuses.items()):
-            self.host.config_digest = None
-            raise RuntimeError("FRP is still removing stale proxies")
-        for service in services:
-            observed = [statuses.get(self.proxy_name(service, protocol)) for protocol in ("tcp", "udp")]
-            if all(status == "running" for status in observed):
-                service.proxy_status = "ready"
-            elif any(status in ("start error", "error", "closed") for status in observed):
-                service.proxy_status = "error"
-            else:
-                service.proxy_status = "pending"
+        deadline = time.monotonic() + PROXY_SETTLE_TIMEOUT
+        while True:
+            guard()
+            response = self.request("GET", "/api/status").json()
+            if not isinstance(response, dict):
+                raise ValueError("Invalid FRP status response")
+            statuses = {}
+            for protocol in ("tcp", "udp"):
+                for proxy in response.get(protocol) or []:
+                    statuses[proxy["name"]] = proxy.get("status", "unknown")
+            stale = any(name not in expected and status != "closed" for name, status in statuses.items())
+            for service in services:
+                observed = [statuses.get(self.proxy_name(service, protocol)) for protocol in ("tcp", "udp")]
+                if all(status == "running" for status in observed):
+                    service.proxy_status = "ready"
+                elif any(status in ("start error", "error", "closed") for status in observed):
+                    service.proxy_status = "error"
+                else:
+                    service.proxy_status = "pending"
+            if not stale and all(service.proxy_status != "pending" for service in services):
+                return
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                if stale:
+                    self.host.config_digest = None
+                    raise RuntimeError("FRP is still removing stale proxies")
+                return
+            time.sleep(min(PROXY_STATUS_INTERVAL, remaining))

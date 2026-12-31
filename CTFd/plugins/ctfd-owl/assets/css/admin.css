@@ -1,0 +1,13 @@
+.owl-admin-content {
+    min-width: 0;
+}
+
+.owl-table-container {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.owl-table-container th {
+    white-space: nowrap;
+}

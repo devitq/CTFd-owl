@@ -1,0 +1,14 @@
+version: 1
+hosts:
+  - key: local
+    name: Local host
+    docker_endpoint: unix:///var/run/docker.sock
+    frp_endpoint: http://frpc:7400
+    frp_username: owl
+    frp_password_ref: env:OWL_FRP_API_PASSWORD
+    frp_config_ref: file:/opt/CTFd/frp/conf/frpc.toml
+    public_address: challenges.example.org
+    proxy_network: ctfd_frp_containers
+    port_min: 20000
+    port_max: 20099
+    max_containers: 50

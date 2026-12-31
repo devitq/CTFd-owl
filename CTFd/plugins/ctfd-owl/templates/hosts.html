@@ -1,0 +1,142 @@
+{% extends "admin/base.html" %}
+
+{% block stylesheets %}
+<link rel="stylesheet" href="{{ url_for('plugins.ctfd-owl.assets', path='css/admin.css') }}">
+{% endblock %}
+
+{% block content %}
+<div class="jumbotron">
+    <div class="container">
+        <h1>CTFd Owl Hosts</h1>
+    </div>
+</div>
+<div class="container">
+    <div class="row">
+        <div class="col-md-3">
+            {% include "owl_admin_sidebar.html" %}
+        </div>
+        <div class="col-md-9 owl-admin-content">
+            <div id="owl-host-message" role="status" aria-live="polite"></div>
+            <nav class="nav nav-tabs nav-fill" role="tablist">
+                <a class="nav-item nav-link active" id="owl-host-list-tab" href="#owl-host-list"
+                   data-toggle="tab" role="tab" aria-controls="owl-host-list" aria-selected="true">
+                    Hosts
+                    <span class="badge badge-pill badge-secondary ml-1">{{ hosts | length }}</span>
+                </a>
+                <a class="nav-item nav-link" id="owl-host-config-tab" href="#owl-host-config"
+                   data-toggle="tab" role="tab" aria-controls="owl-host-config" aria-selected="false">
+                    Configuration
+                </a>
+            </nav>
+            <div class="tab-content pt-4">
+                <div class="tab-pane active" id="owl-host-list" role="tabpanel" aria-labelledby="owl-host-list-tab">
+                    <p class="text-muted">
+                        Docker and FRP reconcile automatically every 10 seconds, or every second while instances start or stop<br>
+                        Reconcile requests an extra pass, subject to active work and retry backoff
+                    </p>
+                    {% if hosts %}
+                    <div class="table-responsive border rounded owl-table-container" role="region" aria-label="Hosts" tabindex="0">
+                        <table class="table table-striped mb-0">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Host</th>
+                                    <th scope="col" class="text-center">Public address</th>
+                                    <th scope="col" class="text-center">Status</th>
+                                    <th scope="col" class="text-center">Docker / FRP</th>
+                                    <th scope="col" class="text-center">Containers</th>
+                                    <th scope="col" class="text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for host in hosts %}
+                                <tr>
+                                    <td>
+                                        <a href="{{ url_for('ctfd-owl.host_detail', key=host.key) }}">{{ host.name }}</a>
+                                        <small class="d-block text-muted">{{ host.key }}</small>
+                                    </td>
+                                    <td class="text-center">
+                                        {{ host.public_address }}
+                                        <small class="d-block text-muted">{{ host.port_min }} to {{ host.port_max }}</small>
+                                    </td>
+                                    <td class="text-center">
+                                        <span class="badge badge-{{ 'success' if host.status == 'online' else ('warning' if host.status == 'recovering' else 'secondary') }}">{{ host.status }}</span>
+                                        {% if host.last_error %}
+                                        <small class="d-block text-danger mt-1">{{ host.last_error }}</small>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center">{{ host.docker_status }} / {{ host.proxy_status }}</td>
+                                    <td class="text-center">
+                                        <span class="text-nowrap">{{ host.running_containers }} / {{ host.allocated_containers }} / {{ host.max_containers if host.max_containers is not none else '∞' }}</span>
+                                        <small class="d-block text-muted">Running / allocated / limit</small>
+                                    </td>
+                                    <td class="text-center">
+                                        <div class="btn-group" role="group" aria-label="Actions for {{ host.name }}">
+                                            {% if host.status == 'offline' %}
+                                            <button type="button" class="btn btn-sm btn-outline-secondary owl-host-action"
+                                                    data-key="{{ host.key }}" data-action="online" data-toggle="tooltip"
+                                                    title="Bring host online" aria-label="Bring {{ host.name }} online">
+                                                <i class="fas fa-play" aria-hidden="true"></i>
+                                            </button>
+                                            {% else %}
+                                            <button type="button" class="btn btn-sm btn-outline-secondary owl-host-action"
+                                                    data-key="{{ host.key }}" data-action="offline" data-toggle="tooltip"
+                                                    title="Take host offline" aria-label="Take {{ host.name }} offline">
+                                                <i class="fas fa-pause" aria-hidden="true"></i>
+                                            </button>
+                                            {% endif %}
+                                            <button type="button" class="btn btn-sm btn-outline-secondary owl-host-action"
+                                                    data-key="{{ host.key }}" data-action="reconcile" data-toggle="tooltip"
+                                                    title="Reconcile host" aria-label="Reconcile {{ host.name }}">
+                                                <i class="fas fa-sync" aria-hidden="true"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-sm btn-outline-danger owl-host-action"
+                                                    data-key="{{ host.key }}" data-action="delete" data-toggle="tooltip"
+                                                    title="Delete host" aria-label="Delete {{ host.name }}">
+                                                <i class="fas fa-times" aria-hidden="true"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-secondary text-center mb-0" role="status">
+                        No hosts configured<br>Add hosts in the Configuration tab
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="tab-pane" id="owl-host-config" role="tabpanel" aria-labelledby="owl-host-config-tab">
+                    <form autocomplete="off">
+                        <div class="form-group">
+                            <label for="owl-host-file">Import YAML file</label>
+                            <input id="owl-host-file" type="file" accept=".yaml,.yml" class="form-control-file">
+                        </div>
+                        <div class="form-group">
+                            <label for="owl-host-yaml">Host configuration</label>
+                            <small id="owl-host-yaml-help" class="form-text text-muted mb-2">
+                                Create or update hosts by key; hosts omitted here remain registered<br>
+                                Secrets use <code>env:NAME</code> or <code>file:/absolute/path</code> references
+                            </small>
+                            <textarea id="owl-host-yaml" rows="20" class="form-control text-monospace"
+                                      spellcheck="false" aria-describedby="owl-host-yaml-help">{{ host_yaml }}</textarea>
+                        </div>
+                        <div class="d-flex flex-wrap justify-content-between">
+                            <button type="button" id="owl-host-reload" class="btn btn-outline-secondary mb-2">Reload OWL_HOSTS_FILE</button>
+                            <div>
+                                <button type="button" id="owl-host-validate" class="btn btn-outline-primary mb-2">Validate</button>
+                                <button type="button" id="owl-host-apply" class="btn btn-primary mb-2">Apply YAML</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script defer src="{{ url_for('plugins.ctfd-owl.assets', path='js/hosts.js') }}"></script>
+{% endblock %}

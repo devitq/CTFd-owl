@@ -14,8 +14,8 @@
 			<label>
 				Dynamic Flag Length
 				<small class="form-text text-muted">
-					Default length for generated dynamic flag part. Used for dynamic flags and for $[!gen!] in
-					semi-dynamic templates.
+					Default length for the generated dynamic flag part, used for dynamic flags and for $[!gen!] in
+					semi-dynamic templates
 				</small>
 			</label>
 			<input type="number" class="form-control" id="docker_dynamic_flag_length" name="docker_dynamic_flag_length"
@@ -25,8 +25,8 @@
 			<label>
 				Semi-Dynamic Flag Length
 				<small class="form-text text-muted">
-					Default length for $[!gen!] in semi-dynamic flag templates. You can override per placeholder with
-					$[!gen:06!].
+					Default length for $[!gen!] in semi-dynamic flag templates<br>
+					You can override per placeholder with $[!gen:06!]
 				</small>
 			</label>
 			<input type="number" class="form-control" id="docker_semi_dynamic_flag_length"
@@ -48,7 +48,7 @@
 			<label>
 				Docker Container Timeout
 				<small class="form-text text-muted">
-					Docker container running timeout. 3600 mean 3600s.
+					Docker container running timeout in seconds (default: 3600)
 				</small>
 			</label>
 			<input type="number" class="form-control" id="docker-timeout" name="docker_timeout" value="{{ configs.get("docker_timeout", "3600" ) }}">
@@ -57,7 +57,7 @@
 			<label>
 				Shared Instance Idle Timeout
 				<small class="form-text text-muted">
-					How long a shared instance stays alive after the last player clicks Destroy. Default: 1800 seconds.
+					How long a shared instance stays alive after the last player clicks Destroy (default: 1800 seconds)
 				</small>
 			</label>
 			<input type="number" class="form-control" id="shared-instance-grace-timeout" name="shared_instance_grace_timeout" value="{{ configs.get("shared_instance_grace_timeout", "1800") }}">

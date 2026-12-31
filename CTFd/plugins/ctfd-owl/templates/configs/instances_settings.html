@@ -7,7 +7,7 @@
 				<label>
 					Instance visibility
 					<small class="form-text text-muted">
-						Defines who can access/manage the same instance.
+						Defines who can access/manage the same instance
 					</small>
 				</label>
 				<select class="form-control" id="instances_visibility" name="instances_visibility">
@@ -21,7 +21,7 @@
 			<label>
 				Instances menu
 				<small class="form-text text-muted">
-					Shows the bottom-left button with a list of running instances.
+					Shows the bottom-left button with a list of running instances
 				</small>
 			</label>
 			<input type="hidden" name="instances_menu_enabled" value="false" />
@@ -42,7 +42,7 @@
 			<label>
 				Max Instances Per User
 				<small class="form-text text-muted">
-					Maximum number of alive instances per owner (default: 1, recommended: 1).
+					Maximum number of alive instances per owner (default: 1, recommended: 1)
 				</small>
 			</label>
 			<input type="number" min="1" class="form-control" id="instances_max_per_user" name="instances_max_per_user" value="{{ configs.get('instances_max_per_user', '1') }}">
@@ -53,7 +53,7 @@
 				<label>
 					Max Instances Per Team
 					<small class="form-text text-muted">
-						Maximum number of alive instances across the whole team. Default: <code>auto</code> (= team size).
+						Maximum number of alive instances across the whole team (default: <code>auto</code>, equal to team size)
 					</small>
 				</label>
 				<input type="text" class="form-control" id="instances_max_per_team" name="instances_max_per_team" value="{{ configs.get('instances_max_per_team', 'auto') }}">

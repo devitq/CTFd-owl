@@ -51,6 +51,26 @@ class BaseDynamicCheckValueChallenge(BaseChallenge):
     _SWITCHABLE_TYPES = ("dynamic_check_docker", SHARED_CHALLENGE_TYPE_ID)
 
     @classmethod
+    def calculate_value(cls, challenge):
+        model = get_model()
+        solve_count = (
+            Solves.query.join(model, Solves.account_id == model.id)
+            .filter(
+                Solves.challenge_id == challenge.id,
+                model.hidden.is_(False),
+                model.banned.is_(False),
+            )
+            .count()
+        )
+        solve_count = max(0, solve_count - 1)
+        challenge.decay = max(1, challenge.decay or 1)
+        value = (
+            ((challenge.minimum - challenge.initial) / (challenge.decay ** 2))
+            * (solve_count ** 2)
+        ) + challenge.initial
+        challenge.value = max(challenge.minimum, math.ceil(value))
+
+    @classmethod
     def _normalize_switch_type(cls, raw_type, current_type):
         """Resolve the target type for a personal<->shared switch.
 
@@ -134,29 +154,7 @@ class BaseDynamicCheckValueChallenge(BaseChallenge):
         challenge.instance_mode = target_instance_mode
         challenge.type = target_type
 
-        model = get_model()
-
-        solve_count = (
-            Solves.query.join(model, Solves.account_id == model.id)
-            .filter(
-                Solves.challenge_id == challenge_id,
-                model.hidden is False,
-                model.banned is False,
-            )
-            .count()
-        )
-
-        value = (
-            ((challenge.minimum - challenge.initial) / (challenge.decay ** 2))
-            * (solve_count ** 2)
-        ) + challenge.initial
-
-        value = math.ceil(value)
-
-        if value < challenge.minimum:
-            value = challenge.minimum
-
-        challenge.value = value
+        cls.calculate_value(challenge)
 
         db.session.commit()
         return DynamicCheckChallenge.query.filter_by(id=challenge_id).first_or_404()
@@ -244,7 +242,7 @@ class BaseDynamicCheckValueChallenge(BaseChallenge):
                 else:
                     if flaguser.type == "admin":
                         return False, "Admin Test Other's Flag"
-                    message = flaguser.name + " Submitted " + subuser.name + "'s Flag."
+                    message = flaguser.name + " Submitted " + subuser.name + "'s Flag"
                     db.session.add(Notifications(title="Cheat Found", content=message))
                     flaguser.banned = True
                     db.session.commit()
@@ -262,8 +260,6 @@ class BaseDynamicCheckValueChallenge(BaseChallenge):
         data = request.form or request.get_json()
         submission = data["submission"].strip()
 
-        model = get_model()
-
         solve = Solves(
             user_id=user.id,
             team_id=team.id if team else None,
@@ -273,27 +269,7 @@ class BaseDynamicCheckValueChallenge(BaseChallenge):
         )
         db.session.add(solve)
 
-        solve_count = (
-            Solves.query.join(model, Solves.account_id == model.id)
-            .filter(
-                Solves.challenge_id == challenge.id,
-                model.hidden is False,
-                model.banned is False,
-            )
-            .count()
-        )
-
-        solve_count -= 1
-
-        value = (
-            ((chal.minimum - chal.initial) / (chal.decay ** 2)) * (solve_count ** 2)
-        ) + chal.initial
-
-        value = math.ceil(value)
-
-        if value < chal.minimum:
-            value = chal.minimum
-        chal.value = value
+        cls.calculate_value(chal)
 
         db.session.commit()
 
@@ -400,24 +376,7 @@ class MultiDynamicCheckValueChallenge(BaseDynamicCheckValueChallenge):
 
         challenge.instance_mode = cls.instance_mode
 
-        model = get_model()
-        solve_count = (
-            Solves.query.join(model, Solves.account_id == model.id)
-            .filter(
-                Solves.challenge_id == challenge.id,
-                model.hidden is False,
-                model.banned is False,
-            )
-            .count()
-        )
-        value = (
-            ((challenge.minimum - challenge.initial) / (challenge.decay ** 2))
-            * (solve_count ** 2)
-        ) + challenge.initial
-        value = math.ceil(value)
-        if value < challenge.minimum:
-            value = challenge.minimum
-        challenge.value = value
+        cls.calculate_value(challenge)
 
         db.session.commit()
 

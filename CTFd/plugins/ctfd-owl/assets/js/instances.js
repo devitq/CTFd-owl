@@ -416,7 +416,7 @@
             const body = document.createElement("div");
             body.id = "owl-instances-modal-body";
             body.className = "text-muted";
-            body.textContent = "Loading...";
+            body.textContent = "Loading";
             bodyWrap.appendChild(body);
 
             document.body.appendChild(modal);
@@ -516,13 +516,13 @@
         const wrap = document.createElement("div");
         wrap.className = "owl-service";
         if (svc.status !== "running" || svc.proxy_status !== "ready") {
-            wrap.textContent = `${n}. ${svc.status} · Docker: ${svc.docker_status} · Proxy: ${svc.proxy_status}`;
+            wrap.textContent = `${n}) ${svc.status} (Docker: ${svc.docker_status}, Health: ${svc.health_status || "unknown"}, Proxy: ${svc.proxy_status})`;
             return wrap;
         }
         if (!port) return wrap;
 
         const prefix = document.createElement("span");
-        prefix.textContent = `${n}. `;
+        prefix.textContent = `${n}) `;
         wrap.appendChild(prefix);
 
         const connType = fields.conntype || "";
@@ -728,7 +728,7 @@
 
     async function refreshModal(options) {
         const force = options && options.force === true;
-        setModalBodyText("Loading...", "text-muted");
+        setModalBodyText("Loading", "text-muted");
 
         let data;
         try {
@@ -739,13 +739,13 @@
         }
 
         if (!data || data.success !== true) {
-            setModalBodyText("Failed to load instances.", "text-danger");
+            setModalBodyText("Failed to load instances", "text-danger");
             return;
         }
 
         const instances = Array.isArray(data.instances) ? data.instances : [];
         if (instances.length === 0) {
-            setModalBodyText("No running instances.", "text-muted");
+            setModalBodyText("No running instances", "text-muted");
             return;
         }
 
@@ -832,7 +832,7 @@
 
                 const originalText = btn.textContent;
                 btn.setAttribute("disabled", "disabled");
-                btn.textContent = "Working...";
+                btn.textContent = "Working";
                 try {
                     const resp = action === "renew" ? await renewInstance(challengeId, ownerUserId) : await destroyInstance(challengeId, ownerUserId);
                     if (!resp || resp.success !== true) {

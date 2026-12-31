@@ -150,7 +150,7 @@ $("#containers-renew-button").click(function (e) {
             if (failed) {
                 await window.owlShowModal({
                     title: "Error",
-                    body: "Some containers could not be renewed.",
+                    body: "Some containers could not be renewed",
                     buttonText: "OK",
                     buttonClass: "btn-primary",
                 });
@@ -179,7 +179,7 @@ $("#containers-delete-button").click(function (e) {
             if (failed) {
                 await window.owlShowModal({
                     title: "Error",
-                    body: "Some containers could not be deleted.",
+                    body: "Some containers could not be deleted",
                     buttonText: "OK",
                     buttonClass: "btn-primary",
                 });

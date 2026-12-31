@@ -248,23 +248,23 @@ function loadInfo() {
                     : "Launch";
                 let extraHtml = "";
                 if (response.orphaned) {
-                    extraHtml = '<div class="alert alert-warning">The host is offline. Launch a new instance to continue.</div>';
+                    extraHtml = '<div class="alert alert-warning">The host is offline<br>Launch a new instance to continue</div>';
                 }
                 let warmRemaining = NaN;
                 if (isShared && response.warm_available) {
                     warmRemaining = parseInt(response.warm_remaining_time);
-                    let warmText = "Shared instance available.";
+                    let warmText = "Shared instance available";
                     if (typeof response.shared_active_users === "number" && response.shared_active_users > 0) {
-                        warmText = "Shared instance is already running.";
+                        warmText = "Shared instance is already running";
                     } else if (!isNaN(warmRemaining)) {
-                        warmText = "Shared instance is available.";
+                        warmText = "Shared instance is available";
                     }
                     extraHtml =
                         '<h6 class="card-subtitle mb-2 text-muted" id="owl-challenge-count-down">' +
                         warmText +
                         "</h6>";
                 } else if (isShared) {
-                    extraHtml = '<h6 class="card-subtitle mb-2 text-muted">On first launch, a shared instance will be created.</h6>';
+                    extraHtml = '<h6 class="card-subtitle mb-2 text-muted">On first launch, a shared instance will be created</h6>';
                 }
                 CTFd.lib
                     .$("#owl-panel")
@@ -279,9 +279,9 @@ function loadInfo() {
                 if (isShared && response.warm_available && !isNaN(warmRemaining)) {
                     startOwlPanelCountdown(warmRemaining, function (remaining) {
                         if (typeof response.shared_active_users === "number" && response.shared_active_users > 0) {
-                            return "Shared instance is already running (" + remaining + "s remaining).";
+                            return "Shared instance is already running (" + remaining + "s remaining)";
                         }
-                        return "Shared instance is available for " + remaining + "s.";
+                        return "Shared instance is available for " + remaining + "s";
                     });
                 }
             } else {
@@ -323,7 +323,7 @@ function loadInfo() {
                 if (isShared) {
                     let sharedMeta = '<div class="mb-2 text-muted">Shared instance';
                     if (typeof response.shared_active_users === "number" && !isNaN(response.shared_active_users)) {
-                        sharedMeta += " • active players: " + response.shared_active_users;
+                        sharedMeta += " (active players: " + response.shared_active_users + ")";
                     }
                     sharedMeta += "</div>";
                     panel_html += sharedMeta;
@@ -331,7 +331,7 @@ function loadInfo() {
                 panel_html += '<p class="card-text">Services: <br/>';
                 response.containers_data.forEach((container, i) => {
                     if (container.status !== "running" || container.proxy_status !== "ready") {
-                        panel_html += (i + 1) + ". " + container.status + " · Docker: " + container.docker_status + " · Proxy: " + container.proxy_status + "<br/>";
+                        panel_html += (i + 1) + ") " + container.status + " (Docker: " + container.docker_status + ", Health: " + (container.health_status || "unknown") + ", Proxy: " + container.proxy_status + ")<br/>";
                         return;
                     }
                     if (!container.port) return;
@@ -362,16 +362,16 @@ function loadInfo() {
                     }
 
                     if (connType === "nc") {
-                        panel_html += i + 1 + ". " + conntype + '<a target="_blank" whited>nc ' + address + " " + container.port + "</a>" + comment + "<br/>";
+                        panel_html += i + 1 + ") " + conntype + '<a target="_blank" whited>nc ' + address + " " + container.port + "</a>" + comment + "<br/>";
                     } else if (connType === "telnet") {
-                        panel_html += i + 1 + ". " + conntype + '<a target="_blank" whited>telnet ' + address + " " + container.port + "</a>" + comment + "<br/>";
+                        panel_html += i + 1 + ") " + conntype + '<a target="_blank" whited>telnet ' + address + " " + container.port + "</a>" + comment + "<br/>";
                     } else if (connType === "ssh") {
                         const sshUser = sshUsername && sshUsername !== "" ? sshUsername : "USERNAME";
                         if (sshKey && sshKey !== "") {
                             panel_html +=
-                                i + 1 + ". " + conntype + '<a target="_blank" whited>ssh -i ' + sshKey + " " + sshUser + "@" + address + " -p " + container.port + "</a>";
+                                i + 1 + ") " + conntype + '<a target="_blank" whited>ssh -i ' + sshKey + " " + sshUser + "@" + address + " -p " + container.port + "</a>";
                         } else {
-                            panel_html += i + 1 + ". " + conntype + '<a target="_blank" whited>ssh ' + sshUser + "@" + address + " -p " + container.port + "</a>";
+                            panel_html += i + 1 + ") " + conntype + '<a target="_blank" whited>ssh ' + sshUser + "@" + address + " -p " + container.port + "</a>";
                             if (sshPassword && sshPassword !== "") {
                                 panel_html += "<br/>Password: <code>" + sshPassword + "</code>";
                             }
@@ -380,7 +380,7 @@ function loadInfo() {
                     } else {
                         const urlAddress = address.includes(":") ? "[" + address + "]" : address;
                         panel_html +=
-                            i + 1 + ". " + conntype + '<a href="' + proto + "//" + urlAddress + ":" + container.port + '" target="_blank">' + address + ":" + container.port + "</a>" + comment + "<br/>";
+                            i + 1 + ") " + conntype + '<a href="' + proto + "//" + urlAddress + ":" + container.port + '" target="_blank">' + address + ":" + container.port + "</a>" + comment + "<br/>";
                     }
                 });
                 panel_html += "</p>";
@@ -393,7 +393,7 @@ function loadInfo() {
                 CTFd.lib.$("#owl-panel").html(panel_html);
                 if (response.containers_data.some((container) => container.status !== "running")) {
                     resetOwlTimer();
-                    window.t = setInterval(loadInfo, 5000);
+                    window.t = setTimeout(loadInfo, 1000);
                 } else {
                     startOwlPanelCountdown(response.containers_data[0].remaining_time, function (remaining) {
                         return "Remaining Time: " + remaining + "s";
@@ -421,7 +421,7 @@ CTFd._internal.challenge.destroy = function () {
         target += "&owner_user_id=" + encodeURIComponent(window.owl_manage_owner_user_id);
     }
 
-    CTFd.lib.$("#owl-button-destroy")[0].innerHTML = "Waiting...";
+    CTFd.lib.$("#owl-button-destroy")[0].innerHTML = "Waiting";
     CTFd.lib.$("#owl-button-destroy")[0].disabled = true;
 
     CTFd.fetch(target, {
@@ -477,7 +477,7 @@ CTFd._internal.challenge.renew = function () {
         target += "&owner_user_id=" + encodeURIComponent(window.owl_manage_owner_user_id);
     }
 
-    CTFd.lib.$("#owl-button-renew")[0].innerHTML = "Waiting...";
+    CTFd.lib.$("#owl-button-renew")[0].innerHTML = "Waiting";
     CTFd.lib.$("#owl-button-renew")[0].disabled = true;
 
     CTFd.fetch(target, {
@@ -529,7 +529,7 @@ CTFd._internal.challenge.boot = function () {
 
     var params = {};
 
-    CTFd.lib.$("#owl-button-boot")[0].innerHTML = "Waiting...";
+    CTFd.lib.$("#owl-button-boot")[0].innerHTML = "Waiting";
     CTFd.lib.$("#owl-button-boot")[0].disabled = true;
 
     CTFd.fetch(target, {

@@ -1,0 +1,28 @@
+<ul class="nav nav-pills flex-column">
+    {% if request.endpoint == 'ctfd-owl.admin_list_configs' %}
+    <li class="nav-item">
+        <a class="nav-link rounded-0 active" href="#instances" role="tab" data-toggle="tab">Instance Settings</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link rounded-0" href="#docker" role="tab" data-toggle="tab">Docker Settings</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link rounded-0" href="#notifications" role="tab" data-toggle="tab">Notifications Settings</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link rounded-0" href="#frp" role="tab" data-toggle="tab">FRP Settings</a>
+    </li>
+    {% else %}
+    <li class="nav-item">
+        <a class="nav-link rounded-0" href="{{ url_for('ctfd-owl.admin_list_configs') }}">Owl Settings</a>
+    </li>
+    {% endif %}
+    <li class="nav-item{% if request.endpoint == 'ctfd-owl.admin_list_configs' %} mt-3{% endif %}">
+        <a class="nav-link rounded-0{% if request.endpoint == 'ctfd-owl.hosts' %} active{% endif %}"
+           href="{{ url_for('ctfd-owl.hosts') }}"{% if request.endpoint == 'ctfd-owl.hosts' %} aria-current="page"{% endif %}>Hosts</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link rounded-0{% if request.endpoint == 'ctfd-owl.admin_list_containers' %} active{% endif %}"
+           href="{{ url_for('ctfd-owl.admin_list_containers') }}"{% if request.endpoint == 'ctfd-owl.admin_list_containers' %} aria-current="page"{% endif %}>Containers</a>
+    </li>
+</ul>

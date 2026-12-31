@@ -1,6 +1,7 @@
 {% extends "admin/base.html" %}
 
 {% block stylesheets %}
+	<link rel="stylesheet" href="{{ url_for('plugins.ctfd-owl.assets', path='css/admin.css') }}">
 {% endblock %}
 
 {% block content %}
@@ -17,16 +18,9 @@
 		</svg>
 		<div class="row">
 			<div class="col-md-3">
-				<ul class="nav nav-pills flex-column">
-					<li class="nav-item">
-						<a class="nav-link rounded-0" href="/plugins/ctfd-owl/admin/settings">Owl Settings</a>
-					</li>
-					<li class="nav-item">
-						<a class="nav-link rounded-0 active" href="#">Containers</a>
-					</li>
-				</ul>
+				{% include "owl_admin_sidebar.html" %}
 			</div>
-			<div class="col-md-9">
+			<div class="col-md-9 owl-admin-content">
 				<nav class="nav nav-tabs nav-fill" role="tablist">
 					<a class="nav-item nav-link{% if active_tab == 'personal' %} active{% endif %}"
 					   href="/plugins/ctfd-owl/admin/containers?tab=personal"
@@ -42,7 +36,7 @@
 					</a>
 				</nav>
 				<div class="pt-4">
-				<div class="float-right pb-3">
+				<div class="d-flex justify-content-end pb-3">
 					<div class="btn-group" role="group">
 						<button type="button" class="btn btn-outline-secondary"
 							data-toggle="tooltip" title="Renew Containers" id="containers-renew-button">
@@ -55,7 +49,8 @@
 					</div>
 				</div>
 				{% if containers %}
-				<table class="table table-striped border">
+				<div class="table-responsive border rounded owl-table-container" role="region" aria-label="Containers" tabindex="0">
+				<table class="table table-striped mb-0">
 					<thead>
 					<tr>
 						<th class="border-right" data-checkbox>
@@ -100,20 +95,20 @@
 										Shared
 									{% elif container.user %}
 										<a href="{{ url_for('admin.users_detail', user_id=container.user_id) }}">
-											{{ container.user.name | truncate(12) }}
+											{{ container.user.name }}
 										</a>
 									{% else %}
-										—
+										N/A
 									{% endif %}
 								</td>
 							{% else %}
 								<td class="text-center">
 									{% if container.user and container.user.team_id %}
 										<a href="{{ url_for('admin.teams_detail', team_id=container.user.team_id) }}">
-											{{ (container.user.team.name if container.user.team else ('Team ' ~ container.user.team_id)) | truncate(18) }}
+											{{ container.user.team.name if container.user.team else ('Team ' ~ container.user.team_id) }}
 										</a>
 									{% else %}
-										—
+										N/A
 									{% endif %}
 								</td>
 								<td class="text-center">
@@ -121,10 +116,10 @@
 										Shared
 									{% elif container.user %}
 										<a href="{{ url_for('admin.users_detail', user_id=container.user_id) }}">
-											{{ container.user.name | truncate(12) }}
+											{{ container.user.name }}
 										</a>
 									{% else %}
-										—
+										N/A
 									{% endif %}
 								</td>
 							{% endif %}
@@ -173,9 +168,10 @@
 					{% endfor %}
 					</tbody>
 				</table>
+				</div>
 				{% else %}
 				<div class="alert alert-secondary text-center mb-0" role="alert">
-					No {{ 'shared ' if active_tab == 'shared' else '' }}containers are running.
+					No {{ 'shared ' if active_tab == 'shared' else '' }}containers are running
 				</div>
 				{% endif %}
 				</div>

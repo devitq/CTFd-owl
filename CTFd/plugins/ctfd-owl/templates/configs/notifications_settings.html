@@ -4,7 +4,7 @@
 			<label>
 				User Notifications Mode
 				<small class="form-text text-muted">
-					How users see notifications in challenge view.
+					How users see notifications in challenge view
 				</small>
 			</label>
 			<select class="form-control" id="owl_notifications_mode" name="owl_notifications_mode">
@@ -17,7 +17,7 @@
 			<label>
 				Toast Strategy
 				<small class="form-text text-muted">
-					Toast implementation to use. Only applicable if "User Notifications Mode" is set to "Toasts".
+					Toast implementation to use when "User Notifications Mode" is set to "Toasts"
 				</small>
 			</label>
 			<select class="form-control" id="owl_toast_strategy" name="owl_toast_strategy" {% if configs.get("owl_notifications_mode", "toast") != "toast" %}disabled{% endif %}>
