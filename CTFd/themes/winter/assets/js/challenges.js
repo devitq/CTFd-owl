@@ -197,8 +197,14 @@ Alpine.data("ChallengeBoard", () => ({
   loaded: false,
   challenges: [],
   challenge: null,
+  moduleId: null,
+  moduleChallengeIds: [],
+  moduleSort: null,
 
   async init() {
+    this.moduleId = this.$el.dataset.moduleId || null;
+    this.moduleChallengeIds = JSON.parse(this.$el.dataset.moduleChallengeIds || "[]");
+    this.moduleSort = this.$el.dataset.moduleSort || null;
     const challengeWindow = document.getElementById("challenge-window");
     challengeWindow.addEventListener("hide.bs.modal", () => {
       challengeRequest += 1;
@@ -211,7 +217,7 @@ Alpine.data("ChallengeBoard", () => ({
         window.location.pathname + window.location.search,
       );
     });
-    this.challenges = await CTFd.pages.challenges.getChallenges();
+    this.challenges = await this.getBoardChallenges();
     this.loaded = true;
 
     if (window.location.hash) {
@@ -225,6 +231,22 @@ Alpine.data("ChallengeBoard", () => ({
     }
   },
 
+  async getBoardChallenges() {
+    if (!this.moduleId) {
+      return CTFd.pages.challenges.getChallenges();
+    }
+
+    const query = new URLSearchParams({
+      ctfd_modules: "1",
+      module_id: this.moduleId,
+    });
+    const response = await CTFd.fetch(`/api/v1/challenges?${query}`);
+    const payload = await response.json();
+    return (payload.data || []).filter(challenge =>
+      this.moduleChallengeIds.includes(challenge.id),
+    );
+  },
+
   getCategories() {
     const categories = [];
 
@@ -235,6 +257,12 @@ Alpine.data("ChallengeBoard", () => ({
         categories.push(category);
       }
     });
+
+    if (this.moduleSort === "natural_asc") {
+      return categories.sort((a, b) =>
+        String(a || "").localeCompare(String(b || ""), undefined, { numeric: true }),
+      );
+    }
 
     try {
       const f = CTFd.config.themeSettings.challenge_category_order;
@@ -258,6 +286,12 @@ Alpine.data("ChallengeBoard", () => ({
       challenges = this.challenges.filter(challenge => challenge.category === category);
     }
 
+    if (this.moduleSort === "natural_asc") {
+      return challenges.slice().sort((a, b) =>
+        String(a.name || "").localeCompare(String(b.name || ""), undefined, { numeric: true }),
+      );
+    }
+
     try {
       const f = CTFd.config.themeSettings.challenge_order;
       if (f) {
@@ -274,10 +308,13 @@ Alpine.data("ChallengeBoard", () => ({
   },
 
   async loadChallenges() {
-    this.challenges = await CTFd.pages.challenges.getChallenges();
+    this.challenges = await this.getBoardChallenges();
   },
 
   async loadChallenge(challengeId) {
+    if (this.moduleId && !this.challenges.some(challenge => challenge.id === Number(challengeId))) {
+      return;
+    }
     const request = ++challengeRequest;
     releaseOwlPanel();
 

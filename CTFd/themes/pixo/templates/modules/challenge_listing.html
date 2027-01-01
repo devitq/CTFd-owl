@@ -1,0 +1,23 @@
+{% extends "challenges.html" %}
+
+{% block challenge_board_heading %}
+	<h1 class="challenge-board-title">{{ module.name }}</h1>
+	{% if module.category %}
+		<div class="text-muted lead">{{ module.category }}</div>
+	{% endif %}
+{% endblock %}
+
+{% block challenge_board_attributes %}
+	data-module-id="{{ module.id }}"
+	data-module-challenge-ids='{{ (challenge_ids or []) | tojson }}'
+	data-module-sort="{{ ctfd_modules_challenge_sort_mode or 'natural_asc' }}"
+{% endblock %}
+
+{% block challenge_board_empty %}
+	<p id="module-empty" class="alert alert-secondary" hidden>{% trans %}No challenges{% endtrans %}</p>
+{% endblock %}
+
+{% block scripts %}
+	{{ super() }}
+	{% include "modules/_owl_instances.html" %}
+{% endblock %}

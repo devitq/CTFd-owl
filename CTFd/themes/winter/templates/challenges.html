@@ -3,9 +3,9 @@
 {% block content %}
   <div class="jumbotron">
     <div class="container">
-      <h1>
-        {% trans %}Challenges{% endtrans %}
-      </h1>
+      {% block challenge_board_heading %}
+        <h1>{% trans %}Challenges{% endtrans %}</h1>
+      {% endblock %}
     </div>
   </div>
 
@@ -16,10 +16,11 @@
       </div>
     </div>
 
-    <div 
-      x-data="ChallengeBoard" 
-      @load-challenges.window="loadChallenges()" 
+    <div
+      x-data="ChallengeBoard"
+      @load-challenges.window="loadChallenges()"
       @load-challenge.window="loadChallenge($event.detail)"
+      {% block challenge_board_attributes %}{% endblock %}
     >
       <div
           x-ref="challengeWindow" id="challenge-window" class="modal fade" tabindex="-1" role="dialog" x-data=""
@@ -35,6 +36,7 @@
       </div>
 
       <div x-show="loaded">
+        {% block challenge_board_empty %}{% endblock %}
         <template x-for="(category, idx) in getCategories()" :key="idx">
           <div class="challenge-group">
             <div class="category-header mb-3">

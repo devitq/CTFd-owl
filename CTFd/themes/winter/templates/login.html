@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 
 {% block content %}
-  <div class="jumbotron">
+  {% set sign_in %}{% trans %}Sign in{% endtrans %}{% endset %}
+  <div class="jumbotron auth-page-heading">
     <div class="container">
       <h1>
-        {% trans %}Login{% endtrans %}
+        {{ sign_in }}
       </h1>
     </div>
   </div>
@@ -14,9 +15,13 @@
       <div class="col-md-8 col offset-md-2 col-lg-6 offset-lg-3">
         {% include "components/errors.html" %}
 
+        {% block ctfd_timer_invitation_banner %}
+          {% include "components/timer_invitation.html" %}
+        {% endblock %}
+
         {% if integrations.mlc() %}
           <a class="btn btn-secondary btn-lg btn-block w-100" href="{{ url_for('auth.oauth_login') }}">
-            Login with Major League Cyber
+            {% trans %}Continue with Major League Cyber{% endtrans %}
           </a>
 
           <hr>
@@ -34,16 +39,17 @@
               {{ form.password(class="form-control", value=password, autocomplete="current-password") }}
             </div>
 
-            <div class="row pt-3">
-              <div class="col-6 col-md-8">
-                <a class="align-middle" href="{{ url_for('auth.reset_password') }}">
-                  {% trans %}Forgot your password?{% endtrans %}
-                </a>
-              </div>
+            <div class="pt-3">
+              {{ form.submit(class="btn btn-block btn-primary w-100", value=sign_in) }}
+            </div>
 
-              <div class="col-6 col-md-4">
-                {{ form.submit(class="btn btn-block btn-primary w-100") }}
-              </div>
+            <div class="auth-page-switch">
+              <a href="{{ url_for('auth.reset_password') }}">
+                {% trans %}Forgot your password?{% endtrans %}
+              </a>
+              {% if not ctfd_timer_invitation and registration_visible() %}
+                <a href="{{ url_for('auth.register') }}">{% trans %}Create an account{% endtrans %}</a>
+              {% endif %}
             </div>
 
             {{ form.nonce() }}

@@ -15,6 +15,7 @@
 	{% endblock %}
 
 	{{ Plugins.styles }}
+	<link rel="stylesheet" href="{{ url_for('views.themes_beta', theme='pixo', path='css/timer.css') }}?v=3">
 	<script type="text/javascript">
 		var init = {
 			'urlRoot': "{{ request.script_root }}",
@@ -28,7 +29,7 @@
 	</script>
 	{{ Configs.theme_header }}
 </head>
-<body>
+<body data-timer-theme="pixo">
 	<div class="scanline"></div>
 	{% include "components/navbar.html" %}
 

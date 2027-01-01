@@ -7,7 +7,9 @@
 {% block content %}
 <div class="jumbotron">
 	<div class="container">
-		<h1 class="challenge-board-title">{% trans %}Challenges{% endtrans %}</h1>
+		{% block challenge_board_heading %}
+			<h1 class="challenge-board-title">{% trans %}Challenges{% endtrans %}</h1>
+		{% endblock %}
 	</div>
 </div>
 
@@ -21,7 +23,8 @@
 		</div>
 	</div>
 
-	<div id='challenges-board'>
+	{% block challenge_board_empty %}{% endblock %}
+	<div id="challenges-board" {% block challenge_board_attributes %}{% endblock %}>
 		<div class="min-vh-50 d-flex align-items-center">
 			<div class="text-center w-100">
 				<i class="fas fa-circle-notch fa-spin fa-3x fa-fw spinner"></i>

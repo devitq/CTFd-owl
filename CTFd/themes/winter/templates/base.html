@@ -15,6 +15,7 @@
   {% set winter = url_for('views.themes_beta', theme=Configs.ctf_theme or "core-beta", path='winter/') %}
   <link rel="stylesheet" href="{{ winter }}winter.css?v=9">
   {{ Plugins.styles }}
+  <link rel="stylesheet" href="{{ winter }}timer.css?v=3">
 
   {# Local copy of https://2027.thorgathis.dev/assets/script/init.js?v=36 #}
   <script defer src="{{ winter }}scene.js"></script>
@@ -43,7 +44,7 @@
 
   {{ Configs.theme_header }}
 </head>
-<body>
+<body data-timer-theme="winter">
 <canvas class="winter-scene" width="1" height="1" aria-hidden="true"></canvas>
 <canvas class="winter-snow" width="1" height="1" aria-hidden="true"></canvas>
 {% include "components/navbar.html" %}

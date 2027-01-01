@@ -1,0 +1,31 @@
+{% if ctfd_timer_invitation %}
+	<aside class="ctfd-timer-invitation" aria-label="{% trans %}Invitation{% endtrans %}">
+		<p class="ctfd-timer-invitation-guidance">
+			{% if ctfd_timer_invitation.claimed %}
+				{% trans %}Sign in with the account that accepted this invitation{% endtrans %}
+			{% elif request.endpoint == "auth.register" %}
+				{% trans %}Create an account to join this contest{% endtrans %}
+			{% else %}
+				{% trans %}Sign in to join this contest{% endtrans %}
+			{% endif %}
+			<small>{% trans %}Your timer starts when you choose Start{% endtrans %}</small>
+		</p>
+		{% if ctfd_timer_invitation.contest_name %}
+			<div>
+				<span>{% trans %}Contest{% endtrans %}</span>
+				<strong>{{ ctfd_timer_invitation.contest_name }}</strong>
+			</div>
+		{% endif %}
+		{% if ctfd_timer_invitation.module_name %}
+			<div>
+				<span>{% trans %}Module{% endtrans %}</span>
+				<strong>{{ ctfd_timer_invitation.module_name }}</strong>
+			</div>
+		{% endif %}
+		{% if request.endpoint == "auth.login" and ctfd_timer_invitation.register_url %}
+			<a href="{{ ctfd_timer_invitation.register_url }}">{% trans %}Create an account{% endtrans %}</a>
+		{% elif request.endpoint == "auth.register" and ctfd_timer_invitation.login_url %}
+			<a href="{{ ctfd_timer_invitation.login_url }}">{% trans %}Sign in instead{% endtrans %}</a>
+		{% endif %}
+	</aside>
+{% endif %}

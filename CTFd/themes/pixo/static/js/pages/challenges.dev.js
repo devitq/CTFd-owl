@@ -198,6 +198,9 @@ let challenges = [];
 let solves = [];
 let challengeRequest = 0;
 let challengeLoad = Promise.resolve();
+const moduleBoard = document.querySelector("#challenges-board[data-module-id]");
+const moduleChallengeIds = moduleBoard ? JSON.parse(moduleBoard.dataset.moduleChallengeIds || "[]") : [];
+const naturalModuleSort = moduleBoard && moduleBoard.dataset.moduleSort === "natural_asc";
 function releaseOwlPanel() {
   if (typeof window.resetOwlTimer === "function") {
     window.resetOwlTimer();
@@ -388,22 +391,36 @@ function getSolves(id) {
   });
 }
 function loadChals() {
-  return import_CTFd.default.api.get_challenge_list().then(function(response) {
+  const parameters = moduleBoard ? { $queryParameters: { ctfd_modules: "1", module_id: moduleBoard.dataset.moduleId } } : {};
+  return import_CTFd.default.api.get_challenge_list(parameters).then(function(response) {
     const categories = [];
     const $challenges_board = (0, import_jquery.default)("#challenges-board");
-    challenges = response.data;
+    challenges = moduleBoard ? response.data.filter((challenge) => moduleChallengeIds.includes(challenge.id)) : response.data;
+    if (naturalModuleSort) {
+      challenges.sort(
+        (a, b) => String(a.name || "").localeCompare(String(b.name || ""), void 0, { numeric: true })
+      );
+    }
+    const emptyMessage = document.getElementById("module-empty");
+    if (emptyMessage) emptyMessage.hidden = challenges.length > 0;
     $challenges_board.empty();
     for (let i = challenges.length - 1; i >= 0; i--) {
       if (import_jquery.default.inArray(challenges[i].category, categories) == -1) {
-        const category = challenges[i].category;
-        categories.push(category);
-        const categoryid = category.replace(/ /g, "-").hashCode();
-        const categoryrow = (0, import_jquery.default)(
-          "" + '<div id="{0}-row" class="pt-5">'.format(categoryid) + '<div class="category-header col-md-12 mb-3"></div><div class="category-challenges col-md-12"><div class="challenges-row col-md-12"></div></div></div>'
-        );
-        categoryrow.find(".category-header").append((0, import_jquery.default)("<h3>" + category + "</h3>"));
-        $challenges_board.append(categoryrow);
+        categories.push(challenges[i].category);
       }
+    }
+    if (naturalModuleSort) {
+      categories.sort(
+        (a, b) => String(a || "").localeCompare(String(b || ""), void 0, { numeric: true })
+      );
+    }
+    for (const category of categories) {
+      const categoryid = category.replace(/ /g, "-").hashCode();
+      const categoryrow = (0, import_jquery.default)(
+        '<div id="{0}-row" class="pt-5">'.format(categoryid) + '<div class="category-header col-md-12 mb-3"></div><div class="category-challenges col-md-12"><div class="challenges-row col-md-12"></div></div></div>'
+      );
+      categoryrow.find(".category-header").append((0, import_jquery.default)("<h3>").text(category));
+      $challenges_board.append(categoryrow);
     }
     for (let i = 0; i <= challenges.length - 1; i++) {
       const chalinfo = challenges[i];
