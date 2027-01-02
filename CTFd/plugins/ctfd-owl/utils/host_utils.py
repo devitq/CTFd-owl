@@ -20,6 +20,7 @@ from ..models import (
     OwlServiceContainers,
     OwlSharedSessions,
 )
+from .container_options import allocated_cpu_cores
 
 
 HOST_FIELDS = (
@@ -205,15 +206,16 @@ def serialize_host(host, include_containers=False):
     data = host_config(host)
     services = OwlServiceContainers.query.filter_by(host_id=host.id, removed=False).all()
     limits = [json.loads(service.limits) for service in services]
+    cpu_limits = [allocated_cpu_cores(limit) for limit in limits]
     data.update(
         status=host.status,
         docker_status=host.docker_status,
         proxy_status=host.proxy_status,
         allocated_containers=len(services),
         running_containers=sum(c.docker_status == "running" for c in services),
-        allocated_cpus=sum(limit.get("nano_cpus") or 0 for limit in limits) / 1000000000,
+        allocated_cpus=sum(cpu_limits),
         allocated_memory_bytes=sum(limit.get("mem_limit") or 0 for limit in limits),
-        cpu_limit_missing_count=sum(not limit.get("nano_cpus") for limit in limits),
+        cpu_limit_missing_count=sum(not limit for limit in cpu_limits),
         memory_limit_missing_count=sum(not limit.get("mem_limit") for limit in limits),
         last_error=host.last_error,
         checked_at=host.checked_at.isoformat() + "Z" if host.checked_at else None,

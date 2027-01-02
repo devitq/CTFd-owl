@@ -144,19 +144,34 @@ class DockerRuntime:
             primary = self.network_name(instance, networks[0], task)
             aliases = self.network_aliases(service, networks[0], spec)
             mounts = []
+            tmpfs = dict(spec.get("container_options", {}).get("tmpfs", {}))
             for mount in spec["volumes"]:
+                if mount["type"] == "tmpfs" and mount.get("tmpfs_mode") == 0:
+                    flags = ["mode=0000"]
+                    if "tmpfs_size" in mount:
+                        flags.append(f"size={mount['tmpfs_size']}")
+                    if mount.get("read_only"):
+                        flags.append("ro")
+                    tmpfs[mount["target"]] = ",".join(flags)
+                    continue
                 source = mount["source"]
-                if mount["type"] == "volume":
+                if mount["type"] == "volume" and source is not None:
                     options = task["volumes"][source]
                     source = options.get("name", source) if options.get("external") else self.resource_name(instance, source)
-                mounts.append(Mount(
+                docker_mount = Mount(
                     target=mount["target"], source=source, type=mount["type"],
                     read_only=mount.get("read_only", False),
-                ))
+                    labels=self.labels(instance, service) if mount["type"] == "volume" and source is None else None,
+                    **{key: mount[key] for key in ("consistency", "propagation", "no_copy", "tmpfs_size", "tmpfs_mode") if key in mount},
+                )
+                mounts.append(docker_mount)
             options = {key: spec[key] for key in (
                 "command", "entrypoint", "working_dir", "user", "environment",
                 "restart_policy", "healthcheck", "ports",
             ) if key in spec}
+            options.update(spec.get("container_options", {}))
+            if tmpfs:
+                options["tmpfs"] = tmpfs
             self.guard(instance)
             container = self.client.containers.create(
                 image, name=service.name,
@@ -225,12 +240,18 @@ class DockerRuntime:
     def remove_instance(self, instance):
         self.guard(instance, removing=True)
         containers = self.client.containers.list(all=True, filters=self.filters(instance))
+        services = {service.name: service for service in instance.services}
         for container in containers:
             self.guard(instance, removing=True)
             try:
                 container.remove(force=True, v=True)
             except NotFound:
                 pass
+            service = services.get(container.name)
+            if service:
+                service.docker_status = "missing"
+                service.health_status = "unknown"
+                self.guard(instance, removing=True)
         for collection in (self.client.networks, self.client.volumes):
             for resource in collection.list(filters=self.filters(instance)):
                 self.guard(instance, removing=True)

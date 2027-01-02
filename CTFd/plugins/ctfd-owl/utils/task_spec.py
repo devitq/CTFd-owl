@@ -5,16 +5,19 @@ from pathlib import Path
 
 import yaml
 from docker.errors import DockerException
-from docker.utils import parse_bytes
 
+from .container_options import RESOURCE_FIELDS, RUNTIME_FIELDS, normalize_resources, normalize_runtime_options
 from .labels_utils import LabelsUtils
+from .spec_validation import (
+    boolean, byte_size, duration_ns, integer, mapping, reject_unknown, source_path, text,
+)
 
 
 SERVICE_FIELDS = {
     "image", "build", "environment", "env_file", "labels", "command", "entrypoint",
     "working_dir", "user", "networks", "restart", "expose", "depends_on",
-    "healthcheck", "volumes", "cpus", "mem_limit", "pids_limit", "deploy",
-}
+    "healthcheck", "volumes",
+} | RESOURCE_FIELDS | RUNTIME_FIELDS
 VARIABLE = re.compile(r"\$\$|\$\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?[-+?])(.*?))?\}|\$([A-Za-z_][A-Za-z0-9_]*)")
 
 
@@ -46,47 +49,6 @@ def interpolate(value, environment):
     return result.replace("\0", "$")
 
 
-def mapping(value, field):
-    if value is None:
-        return {}
-    if isinstance(value, list):
-        result = {}
-        for entry in value:
-            if not isinstance(entry, str):
-                raise ValueError(f"{field} list entries must be strings")
-            key, separator, item = entry.partition("=")
-            result[key] = item if separator else None
-        return result
-    if isinstance(value, dict):
-        return value
-    raise ValueError(f"{field} must be a mapping or list")
-
-
-def reject_unknown(value, allowed, field):
-    if not isinstance(value, dict):
-        raise ValueError(f"{field} must be a mapping")
-    unknown = set(value) - allowed
-    if unknown:
-        raise ValueError(f"Unsupported {field} fields: {', '.join(sorted(unknown))}")
-
-
-def source_path(root, value):
-    path = (root / value).resolve()
-    if not path.is_relative_to(root):
-        raise ValueError("Task files must stay within the task directory")
-    return path
-
-
-def duration_ns(value):
-    if isinstance(value, int) and not isinstance(value, bool):
-        return value
-    units = {"ns": 1, "us": 1000, "ms": 1000000, "s": 1000000000, "m": 60000000000, "h": 3600000000000}
-    parts = re.findall(r"(\d+(?:\.\d+)?)(ns|us|ms|s|m|h)", str(value))
-    if not parts or "".join(number + unit for number, unit in parts) != str(value):
-        raise ValueError("Invalid healthcheck duration")
-    return int(sum(float(number) * units[unit] for number, unit in parts))
-
-
 def normalize_healthcheck(value):
     reject_unknown(value, {"test", "interval", "timeout", "start_period", "retries", "disable"}, "healthcheck")
     if value.get("disable"):
@@ -106,32 +68,6 @@ def normalize_healthcheck(value):
         result["retries"] = int(value["retries"])
         if result["retries"] < 0:
             raise ValueError("Healthcheck retries must be nonnegative")
-    return result
-
-
-def normalize_resources(service, default_limits=None):
-    deploy = service.get("deploy") or {}
-    reject_unknown(deploy, {"resources"}, "deploy")
-    resources = deploy.get("resources") or {}
-    reject_unknown(resources, {"limits"}, "deploy.resources")
-    limits = resources.get("limits") or {}
-    reject_unknown(limits, {"cpus", "memory", "pids"}, "deploy.resources.limits")
-    result = dict(default_limits or {})
-    for source, target in (("cpus", "nano_cpus"), ("mem_limit", "mem_limit"), ("pids_limit", "pids_limit")):
-        alias = {"cpus": "cpus", "mem_limit": "memory", "pids_limit": "pids"}[source]
-        value = service.get(source, limits.get(alias))
-        if source in service and alias in limits and str(service[source]) != str(limits[alias]):
-            raise ValueError(f"Conflicting resource limit: {source}")
-        if value is not None:
-            if source == "cpus":
-                value = int(float(value) * 1000000000)
-            elif source == "mem_limit":
-                value = parse_bytes(value)
-            else:
-                value = int(value)
-            if value <= 0:
-                raise ValueError(f"{source} must be positive")
-            result[target] = value
     return result
 
 
@@ -285,6 +221,10 @@ def load_task(dirname, flag_environment, redirect_port=80, default_limits=None):
             result["depends_on"][dependency] = condition
         result["volumes"] = normalize_mounts(service.get("volumes", []), volumes)
         result["limits"] = normalize_resources(service, default_limits)
+        result["container_options"] = normalize_runtime_options(service, root)
+        targets = {mount["target"] for mount in result["volumes"]}
+        if targets.intersection(result["container_options"].get("tmpfs", {})):
+            raise ValueError("volumes and tmpfs cannot use the same mount target")
         if "healthcheck" in service:
             result["healthcheck"] = normalize_healthcheck(service["healthcheck"])
         normalized[name] = result
@@ -326,25 +266,71 @@ def normalize_mounts(mounts, volumes):
     if not isinstance(mounts, list):
         raise ValueError("volumes must be a list")
     result = []
+    targets = set()
     for mount in mounts:
         if isinstance(mount, str):
             parts = mount.split(":")
-            if len(parts) not in (2, 3) or (len(parts) == 3 and parts[2] not in ("ro", "rw")):
-                raise ValueError("Mounts require source:target[:ro|rw]")
-            source, target = parts[:2]
+            if len(parts) > 3 or (len(parts) == 3 and parts[2] not in ("ro", "rw")):
+                raise ValueError("Mounts require [source:]target[:ro|rw]")
+            source, target = (None, parts[0]) if len(parts) == 1 else parts[:2]
             mount = {
-                "type": "bind" if source.startswith("/") else "volume",
+                "type": "bind" if source and source.startswith("/") else "volume",
                 "source": source, "target": target, "read_only": len(parts) == 3 and parts[2] == "ro",
             }
-        reject_unknown(mount, {"type", "source", "target", "read_only"}, "mount")
-        if mount.get("type") not in ("bind", "volume") or not str(mount.get("target", "")).startswith("/"):
+        reject_unknown(mount, {"type", "source", "target", "read_only", "consistency", "bind", "volume", "tmpfs"}, "mount")
+        kind = mount.get("type", "volume")
+        target = text(mount.get("target"), "mount target")
+        if kind not in ("bind", "volume", "tmpfs") or not target.startswith("/"):
             raise ValueError("Invalid mount type or target")
-        source = mount.get("source", "")
-        if mount["type"] == "bind" and not source.startswith("/"):
+        target = target.rstrip("/") or "/"
+        if target in targets:
+            raise ValueError(f"Duplicate mount target {target}")
+        targets.add(target)
+        source = mount.get("source")
+        if kind == "bind" and (not isinstance(source, str) or not source.startswith("/")):
             raise ValueError("Bind mounts require absolute paths on the Docker host")
-        if mount["type"] == "volume" and source not in volumes:
+        if source is not None:
+            text(source, "mount source")
+        if kind == "volume" and source is not None and source not in volumes:
             raise ValueError(f"Undefined volume {source}")
-        if not isinstance(mount.get("read_only", False), bool):
-            raise ValueError("read_only must be boolean")
-        result.append(mount)
+        if kind == "tmpfs" and source is not None:
+            raise ValueError("tmpfs mounts cannot have a source")
+        normalized = {
+            "type": kind, "source": source, "target": target,
+            "read_only": boolean(mount.get("read_only", False), "mount read_only"),
+        }
+        for field in ("bind", "volume", "tmpfs"):
+            if field in mount and field != kind:
+                raise ValueError(f"{field} options require a {field} mount")
+        if "consistency" in mount:
+            if mount["consistency"] not in ("default", "consistent", "cached", "delegated"):
+                raise ValueError("Invalid mount consistency")
+            normalized["consistency"] = mount["consistency"]
+        if kind == "bind" and "bind" in mount:
+            options = mount["bind"]
+            reject_unknown(options, {"propagation", "create_host_path"}, "mount.bind")
+            if options.get("create_host_path") is not None:
+                if boolean(options["create_host_path"], "mount.bind.create_host_path"):
+                    raise ValueError("Bind sources must already exist on the Docker host")
+            if "propagation" in options:
+                if options["propagation"] not in ("private", "rprivate", "shared", "rshared", "slave", "rslave"):
+                    raise ValueError("Invalid bind propagation")
+                normalized["propagation"] = options["propagation"]
+        if kind == "volume" and "volume" in mount:
+            options = mount["volume"]
+            reject_unknown(options, {"nocopy"}, "mount.volume")
+            normalized["no_copy"] = boolean(options.get("nocopy", False), "mount.volume.nocopy")
+        if kind == "tmpfs" and "tmpfs" in mount:
+            options = mount["tmpfs"]
+            reject_unknown(options, {"size", "mode"}, "mount.tmpfs")
+            if "size" in options:
+                normalized["tmpfs_size"] = byte_size(options["size"], "mount.tmpfs.size")
+            if "mode" in options:
+                mode = options["mode"]
+                if isinstance(mode, str):
+                    if not re.fullmatch(r"0?[0-7]{3,4}", mode):
+                        raise ValueError("mount.tmpfs.mode must be an octal permission string or integer")
+                    mode = int(mode, 8)
+                normalized["tmpfs_mode"] = integer(mode, "mount.tmpfs.mode", 0, 0o7777)
+        result.append(normalized)
     return result

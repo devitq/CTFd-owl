@@ -24,6 +24,12 @@ class DBUtils:
         return OwlContainers.query.filter(OwlContainers.instance.has(desired_state="running"))
 
     @staticmethod
+    def display_container_query():
+        return OwlContainers.query.filter(OwlContainers.instance.has(
+            (OwlInstances.desired_state == "running") | (OwlInstances.status == "stopping"),
+        ))
+
+    @staticmethod
     def utcnow():
         return datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
 
@@ -133,9 +139,9 @@ class DBUtils:
         return records
 
     @staticmethod
-    def get_current_containers_for_challenge(user_id, challenge_id):
+    def get_current_containers_for_challenge(user_id, challenge_id, include_stopping=False):
         """Get all containers (service rows) for a given owner and challenge."""
-        q = DBUtils.active_container_query()
+        q = DBUtils.display_container_query() if include_stopping else DBUtils.active_container_query()
         q = q.filter(OwlContainers.user_id == user_id)
         q = q.filter(OwlContainers.challenge_id == challenge_id)
         records = q.all()
@@ -396,9 +402,9 @@ class DBUtils:
         return len(DBUtils.get_all_alive_container_for_mode(instance_mode=instance_mode))
 
     @staticmethod
-    def get_shared_container_rows(challenge_id):
+    def get_shared_container_rows(challenge_id, include_stopping=False):
         rows = (
-            DBUtils.active_container_query()
+            (DBUtils.display_container_query() if include_stopping else DBUtils.active_container_query())
             .filter(OwlContainers.challenge_id == challenge_id)
             .filter(OwlContainers.instance_mode == "shared")
             .order_by(OwlContainers.start_time.desc(), OwlContainers.id.desc())

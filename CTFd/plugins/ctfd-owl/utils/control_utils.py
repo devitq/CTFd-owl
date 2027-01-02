@@ -84,8 +84,10 @@ class ControlUtil:
         return DBUtils.get_current_containers(user_id=user_id)
 
     @staticmethod
-    def get_container_for_challenge(user_id, challenge_id):
-        return DBUtils.get_current_containers_for_challenge(user_id=user_id, challenge_id=challenge_id)
+    def get_container_for_challenge(user_id, challenge_id, include_stopping=False):
+        return DBUtils.get_current_containers_for_challenge(
+            user_id=user_id, challenge_id=challenge_id, include_stopping=include_stopping,
+        )
 
     @staticmethod
     def check_challenge(challenge_id, user_id):

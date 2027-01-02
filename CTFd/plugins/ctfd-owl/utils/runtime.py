@@ -70,7 +70,9 @@ def create_instance(user_id, challenge_id, instance_mode, task_ids):
     required = len(spec["services"])
     proxied = [name for name, service in spec["services"].items() if service["metadata"]["proxy"]["enabled"]]
     with allocation_lock() as state:
-        if active_instances().filter_by(user_id=user_id, challenge_id=challenge_id, instance_mode=instance_mode).first():
+        if OwlInstances.query.filter(
+            (OwlInstances.desired_state == "running") | (OwlInstances.status == "stopping"),
+        ).filter_by(user_id=user_id, challenge_id=challenge_id, instance_mode=instance_mode).first():
             raise ValueError("An instance already exists for this challenge")
         check_quotas(user_id, instance_mode, required, configs)
         hosts = OwlHosts.query.filter_by(status="online", docker_status="healthy", proxy_status="healthy").filter(
@@ -142,8 +144,9 @@ def stop_instances(user_id=None, challenge_id=None, instance_ids=None):
         for instance in query.all():
             instance.desired_state = "absent"
             instance.status = "stopping"
-            if instance.instance_mode == "shared":
-                OwlSharedSessions.query.filter_by(challenge_id=instance.challenge_id).delete()
+            for service in instance.services:
+                if service.port:
+                    service.proxy_status = "removing"
 
 
 def claim_host(host_id):
@@ -255,6 +258,8 @@ def reconcile_host(host_id):
                     instance.last_error = f"Docker reconciliation failed ({type(error).__name__})"
                     errors.append(instance.last_error)
                     for service in instance.services:
+                        if instance.desired_state == "absent" and service.docker_status == "missing":
+                            continue
                         service.docker_status = "unknown"
                         service.health_status = "unknown"
                     if instance.status in ("pending", "starting") and isinstance(error, (ValueError, RuntimeError)):
@@ -274,6 +279,7 @@ def reconcile_host(host_id):
                 service.docker_status = "unknown"
                 service.health_status = "unknown"
             guard()
+        guard()
         running = OwlInstances.query.filter_by(host_id=host_id, desired_state="running", generation=generation).all()
         proxies = [
             service for instance in running for service in instance.services
@@ -282,7 +288,10 @@ def reconcile_host(host_id):
         for instance in instances:
             for service in instance.services:
                 if service.port and service not in proxies:
-                    service.proxy_status = "pending" if instance.desired_state == "running" else "removing"
+                    if instance.desired_state == "running":
+                        service.proxy_status = "pending"
+                    elif service.proxy_status != "removed":
+                        service.proxy_status = "removing"
         try:
             frp = FrpClient(host, installation_id)
             frp.reconcile(proxies, guard)
@@ -304,9 +313,21 @@ def reconcile_host(host_id):
         for instance in instances:
             db.session.refresh(instance)
             if instance.desired_state == "absent":
-                if instance.id in removed_instances and frp_complete:
+                proxies_removed = frp_complete and not any(service in proxies for service in instance.services)
+                if frp_complete:
+                    for service in instance.services:
+                        service.proxy_status = (
+                            ("removing" if service in proxies else "removed") if service.port else "disabled"
+                        )
+                if instance.id in removed_instances and proxies_removed:
                     instance.status = "stopped"
                     instance.spec = "{}"
+                    if instance.instance_mode == "shared" and not OwlInstances.query.filter(
+                        OwlInstances.id != instance.id,
+                        OwlInstances.challenge_id == instance.challenge_id,
+                        (OwlInstances.desired_state == "running") | (OwlInstances.status == "stopping"),
+                    ).first():
+                        OwlSharedSessions.query.filter_by(challenge_id=instance.challenge_id).delete(synchronize_session=False)
                     OwlContainers.query.filter_by(instance_id=instance.id).delete(synchronize_session=False)
                     for service in instance.services:
                         service.removed = True

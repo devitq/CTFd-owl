@@ -118,7 +118,9 @@
             return lastInstancesData;
         }
         if (instancesInFlight) {
-            return instancesInFlight;
+            if (!force) return instancesInFlight;
+            await instancesInFlight.catch(() => null);
+            return getInstances(options);
         }
 
         instancesInFlight = (async () => {
@@ -301,6 +303,7 @@
     }
 
     function manualHideModal(modalEl) {
+        stopModalRefresh();
         const backdrop = getBackdropEl(modalEl);
         if (backdrop && backdrop.parentNode) {
             backdrop.parentNode.removeChild(backdrop);
@@ -603,6 +606,7 @@
     }
 
     function createInstanceCardDom(inst, ip) {
+        const stopping = inst.status === "stopping";
         const col = document.createElement("div");
         col.className = "col-12 col-lg-6 owl-instance-col";
 
@@ -633,10 +637,12 @@
         strong.textContent = String(inst.challenge_name || "");
         chalLink.appendChild(strong);
         titleLine.appendChild(chalLink);
-        const statusLine = document.createElement("div");
-        statusLine.className = "text-muted";
-        statusLine.textContent = inst.status || "";
-        left.appendChild(statusLine);
+        if (!stopping) {
+            const statusLine = document.createElement("div");
+            statusLine.className = "text-muted";
+            statusLine.textContent = inst.status || "";
+            left.appendChild(statusLine);
+        }
 
         if (inst.instance_mode !== "shared") {
             const ownerLine = document.createElement("div");
@@ -651,25 +657,32 @@
             left.appendChild(ownerLine);
         }
 
-        const right = document.createElement("div");
-        right.className = "text-muted";
-        const remaining = parseInt(inst.remaining_time);
-        const remainingText = isNaN(remaining) ? "?" : `${Math.max(0, remaining)}s`;
-        right.appendChild(document.createTextNode("Remaining: "));
-        const remSpan = document.createElement("span");
-        remSpan.className = "owl-remaining";
-        if (!isNaN(remaining)) remSpan.setAttribute("data-remaining", String(remaining));
-        remSpan.textContent = remainingText;
-        right.appendChild(remSpan);
-        header.appendChild(right);
+        if (!stopping) {
+            const right = document.createElement("div");
+            right.className = "text-muted";
+            const remaining = parseInt(inst.remaining_time);
+            const remainingText = isNaN(remaining) ? "?" : `${Math.max(0, remaining)}s`;
+            right.appendChild(document.createTextNode("Remaining: "));
+            const remSpan = document.createElement("span");
+            remSpan.className = "owl-remaining";
+            if (!isNaN(remaining)) remSpan.setAttribute("data-remaining", String(remaining));
+            remSpan.textContent = remainingText;
+            right.appendChild(remSpan);
+            header.appendChild(right);
+        }
 
         body.appendChild(document.createElement("hr"));
+
+        const svcs = Array.isArray(inst.services) ? inst.services : [];
+        if (stopping) {
+            body.appendChild(window.owlRenderShutdownStatus(svcs.some((service) => service.cleanup_delayed)));
+            return col;
+        }
 
         const servicesP = document.createElement("p");
         servicesP.className = "card-text";
         body.appendChild(servicesP);
 
-        const svcs = Array.isArray(inst.services) ? inst.services : [];
         svcs.forEach((svc, idx) => {
             servicesP.appendChild(renderServiceLineDom(ip, svc, idx));
         });
@@ -715,6 +728,14 @@
     }
 
     let remainingIntervalId = null;
+    let modalActive = false;
+    let modalRevision = 0;
+    function stopModalRefresh() {
+        modalActive = false;
+        modalRevision++;
+        stopRemainingTicker();
+    }
+
     function stopRemainingTicker() {
         if (remainingIntervalId !== null) {
             try {
@@ -727,25 +748,34 @@
     }
 
     async function refreshModal(options) {
+        if (!modalActive) return;
+        const revision = ++modalRevision;
+        stopRemainingTicker();
         const force = options && options.force === true;
-        setModalBodyText("Loading", "text-muted");
+        if (!getModalBodyEl()?.querySelector(".owl-instances-grid")) {
+            setModalBodyText("Loading", "text-muted");
+        }
 
         let data;
         try {
             data = await getInstances({ force });
         } catch (e) {
+            if (!modalActive || revision !== modalRevision) return;
             setModalBodyText(`Failed to load instances: ${String(e)}`, "text-danger");
+            startRemainingTicker(2);
             return;
         }
 
+        if (!modalActive || revision !== modalRevision) return;
         if (!data || data.success !== true) {
             setModalBodyText("Failed to load instances", "text-danger");
+            startRemainingTicker(2);
             return;
         }
 
         const instances = Array.isArray(data.instances) ? data.instances : [];
         if (instances.length === 0) {
-            setModalBodyText("No running instances", "text-muted");
+            setModalBodyText("No active instances", "text-muted");
             return;
         }
 
@@ -761,10 +791,11 @@
         });
 
         setModalBodyContent(grid);
-        startRemainingTicker();
+        const transitioning = instances.some((instance) => ["pending", "starting", "stopping"].includes(instance.status));
+        startRemainingTicker(transitioning ? 1 : 10);
     }
 
-    function startRemainingTicker() {
+    function startRemainingTicker(refreshSeconds = 10) {
         stopRemainingTicker();
         let refreshed = false;
         let ticks = 0;
@@ -774,8 +805,12 @@
 
         remainingIntervalId = setInterval(async () => {
             try {
+                if (!modalActive || !modal.classList.contains("show")) {
+                    stopRemainingTicker();
+                    return;
+                }
                 const nodes = modal.querySelectorAll(".owl-remaining[data-remaining]");
-                let shouldRefresh = ++ticks >= 10;
+                let shouldRefresh = ++ticks >= refreshSeconds;
                 nodes.forEach((n) => {
                     const raw = n.getAttribute("data-remaining");
                     const curr = parseInt(raw);
@@ -806,7 +841,11 @@
 
         // Stop ticking when modal closes (Bootstrap 4/5 event name is the same).
         try {
-            modal.addEventListener("hidden.bs.modal", stopRemainingTicker);
+            modal.addEventListener("hide.bs.modal", stopModalRefresh);
+            modal.addEventListener("hidden.bs.modal", stopModalRefresh);
+            if (window.CTFd?.lib?.$) {
+                CTFd.lib.$(modal).on("hide.bs.modal.owlInstances hidden.bs.modal.owlInstances", stopModalRefresh);
+            }
         } catch (_e) {
             // ignore
         }
@@ -826,12 +865,16 @@
 
             const btn = target.closest("button[data-owl-action]");
             if (btn) {
+                if (btn.disabled) return;
                 const action = btn.getAttribute("data-owl-action") || btn.dataset.owlAction;
                 const challengeId = btn.getAttribute("data-challenge-id") || btn.dataset.challengeId;
                 const ownerUserId = btn.getAttribute("data-owner-user-id") || btn.dataset.ownerUserId;
 
                 const originalText = btn.textContent;
-                btn.setAttribute("disabled", "disabled");
+                const buttons = btn.closest(".owl-actions").querySelectorAll("button");
+                buttons.forEach((button) => { button.disabled = true; });
+                stopRemainingTicker();
+                modalRevision++;
                 btn.textContent = "Working";
                 try {
                     const resp = action === "renew" ? await renewInstance(challengeId, ownerUserId) : await destroyInstance(challengeId, ownerUserId);
@@ -842,8 +885,10 @@
                             // ignore
                         }
                     }
+                } catch (error) {
+                    console.warn("ctfd-owl: unable to confirm instance action", error);
                 } finally {
-                    btn.removeAttribute("disabled");
+                    buttons.forEach((button) => { button.disabled = false; });
                     btn.textContent = originalText;
                     await refreshModal({ force: true });
                 }
@@ -863,14 +908,15 @@
             // Let Bootstrap data-api handle showing the modal (smooth in BS5/core-beta).
             // We only refresh content on click.
             btn.addEventListener("click", function () {
-                refreshModal();
+                modalActive = true;
+                refreshModal({ force: true });
 
                 // If data-api didn't open the modal (some bundles disable it), fallback to programmatic show.
                 try {
                     window.setTimeout(() => {
                         const modalEl = document.getElementById("owl-instances-modal");
                         if (!modalEl) return;
-                        if (!modalEl.classList.contains("show") && canProgrammaticallyShowBootstrapModal()) {
+                        if (modalActive && !modalEl.classList.contains("show") && canProgrammaticallyShowBootstrapModal()) {
                             showModalById("owl-instances-modal");
                         }
                     }, 120);

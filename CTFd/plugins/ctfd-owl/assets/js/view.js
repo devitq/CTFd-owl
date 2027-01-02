@@ -233,6 +233,8 @@ function loadInfo(session = window.owl_panel_session) {
 
     session.panel = panel;
     session.challengeId = challenge_id;
+    resetOwlTimer();
+    const readVersion = session.readVersion = (session.readVersion || 0) + 1;
     window.owl_last_challenge_id = challenge_id;
     var target = "/plugins/ctfd-owl/container?challenge_id={challenge_id}";
     target = target.replace("{challenge_id}", challenge_id);
@@ -257,7 +259,7 @@ function loadInfo(session = window.owl_panel_session) {
             return response.json();
         })
         .then(function (response) {
-            if (!isOwlPanelCurrent(session)) {
+            if (!isOwlPanelCurrent(session) || session.readVersion !== readVersion) {
                 return;
             }
             if (response.success === false) {
@@ -270,9 +272,23 @@ function loadInfo(session = window.owl_panel_session) {
                             response.msg +
                             "</h6>"
                     );
+            } else if (response.containers_data?.some((container) => container.status === "stopping")) {
+                session.stopping = true;
+                const delayed = response.containers_data.some((container) => container.cleanup_delayed);
+                const existing = panel.querySelector(".owl-shutdown-status");
+                if (existing) {
+                    window.owlRenderShutdownStatus(delayed, existing);
+                    panel.querySelector(".owl-status-read-error")?.remove();
+                } else {
+                    const titleText = response.instance_mode === "shared" ? "Shared Instance Info" : "Instance Info";
+                    CTFd.lib.$("#owl-panel").html('<h5 class="card-title">' + titleText + '</h5><hr>');
+                    panel.appendChild(window.owlRenderShutdownStatus(delayed));
+                }
+                window.t = setTimeout(() => loadInfo(session), 1000);
             } else if (!response.containers_data?.length || response.containers_data[0].remaining_time === undefined) {
                 resetOwlTimer();
                 const isShared = response.instance_mode === "shared";
+                session.stopping = false;
                 const titleText = isShared ? "Shared Instance Info" : "Instance Info";
                 const sharedButtonText = isShared
                     ? (response.warm_available ? "Join Shared Instance" : "Start Shared Instance")
@@ -320,15 +336,16 @@ function loadInfo(session = window.owl_panel_session) {
                     window.owl_last_frp_ip = response.ip;
                 }
                 const isShared = response.instance_mode === "shared";
+                session.stopping = false;
                 const titleText = isShared ? "Shared Instance Info" : "Instance Info";
                 const countdownClass = response.effective_mode === "teams" ? "card-subtitle mb-0 text-muted" : "card-subtitle mb-2 text-muted";
                 var panel_html =
                     '<h5 class="card-title">' + titleText + '</h5><hr>' +
                     '<h6 class="' +
                     countdownClass +
-                    '" id="owl-challenge-count-down">Remaining Time: ' +
-                    response.containers_data[0].remaining_time +
-                    "s</h6>";
+                    '" id="owl-challenge-count-down">' +
+                    "Remaining Time: " + response.containers_data[0].remaining_time + "s" +
+                    "</h6>";
 
                 // Shared instances metadata.
                 window.owl_manage_owner_user_id = response.manage_owner_user_id;
@@ -431,12 +448,24 @@ function loadInfo(session = window.owl_panel_session) {
                     });
                 }
             }
+        })
+        .catch(() => {
+            if (!isOwlPanelCurrent(session) || session.readVersion !== readVersion) return;
+            let error = panel.querySelector(".owl-status-read-error");
+            if (!error) {
+                error = document.createElement("div");
+                error.className = "owl-status-read-error text-warning mt-2";
+                panel.appendChild(error);
+            }
+            error.textContent = "Unable to update status, retrying";
+            resetOwlTimer();
+            window.t = setTimeout(() => loadInfo(session), 2000);
         });
 }
 
 CTFd._internal.challenge.destroy = function () {
     const session = window.owl_panel_session;
-    if (!isOwlPanelCurrent(session)) return;
+    if (!isOwlPanelCurrent(session) || session.stopping || session.destroyPending) return;
     var challenge_id = getOwlChallengeId();
     var target = "/plugins/ctfd-owl/container?challenge_id={challenge_id}";
     target = target.replace("{challenge_id}", challenge_id);
@@ -446,8 +475,13 @@ CTFd._internal.challenge.destroy = function () {
         target += "&owner_user_id=" + encodeURIComponent(window.owl_manage_owner_user_id);
     }
 
-    CTFd.lib.$("#owl-button-destroy")[0].innerHTML = "Waiting";
-    CTFd.lib.$("#owl-button-destroy")[0].disabled = true;
+    session.destroyPending = true;
+    session.readVersion = (session.readVersion || 0) + 1;
+    resetOwlTimer();
+    const destroyButton = document.getElementById("owl-button-destroy");
+    const originalText = destroyButton.textContent;
+    destroyButton.textContent = "Waiting";
+    session.panel.querySelectorAll("button").forEach((button) => { button.disabled = true; });
 
     CTFd.fetch(target, {
         method: "DELETE",
@@ -471,17 +505,23 @@ CTFd._internal.challenge.destroy = function () {
         })
         .then(function (response) {
             if (!isOwlPanelCurrent(session)) return;
+            session.destroyPending = false;
             if (response.success) {
+                session.stopping = response.status === "stopping";
                 loadInfo(session);
-                owlShowModalSafe({
-                    title: "Success",
-                    body: response.msg || "Your instance has been destroyed!",
-                    buttonText: "OK",
-                    buttonClass: "btn-primary",
-                });
+                if (!session.stopping) {
+                    owlShowModalSafe({
+                        title: "Success",
+                        body: response.msg || "Instance updated",
+                        variant: "success",
+                        buttonText: "OK",
+                        buttonClass: "btn-primary",
+                    });
+                }
             } else {
-                CTFd.lib.$("#owl-button-destroy")[0].innerHTML = "Destroy";
-                CTFd.lib.$("#owl-button-destroy")[0].disabled = false;
+                destroyButton.textContent = originalText;
+                session.panel.querySelectorAll("button").forEach((button) => { button.disabled = false; });
+                loadInfo(session);
                 owlShowModalSafe({
                     title: "Fail",
                     body: response.msg,
@@ -489,12 +529,18 @@ CTFd._internal.challenge.destroy = function () {
                     buttonClass: "btn-primary",
                 });
             }
+        })
+        .catch(() => {
+            if (!isOwlPanelCurrent(session)) return;
+            session.destroyPending = false;
+            loadInfo(session);
+            owlShowModalSafe({ title: "Unable to confirm shutdown", body: "Checking the current instance status" });
         });
 };
 
 CTFd._internal.challenge.renew = function () {
     const session = window.owl_panel_session;
-    if (!isOwlPanelCurrent(session)) return;
+    if (!isOwlPanelCurrent(session) || session.stopping || session.destroyPending) return;
     var challenge_id = getOwlChallengeId();
     var target = "/plugins/ctfd-owl/container?challenge_id={challenge_id}";
     target = target.replace("{challenge_id}", challenge_id);

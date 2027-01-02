@@ -65,7 +65,19 @@ def _normalize_admin_container_tab(raw_tab):
 
 def _serialize_container_rows(rows, configs):
     data = []
+    stopping_instances = set()
     for container in rows:
+        if container.status == "stopping":
+            instance = container.instance
+            if instance.id in stopping_instances:
+                continue
+            stopping_instances.add(instance.id)
+            data.append({
+                "remaining_time": 0,
+                "status": "stopping",
+                "cleanup_delayed": bool(instance.last_error or instance.host.last_error),
+            })
+            continue
         labels_obj = LabelsUtils.loads_labels(getattr(container, "labels", "{}") or "{}")
         data.append({
             "port": container.port,
@@ -305,7 +317,13 @@ def load(app):
             challenge = DynamicCheckChallenge.query.filter(DynamicCheckChallenge.id == challenge_id).first_or_404()
 
             if _challenge_instance_mode(challenge) == "shared":
-                shared_rows = DBUtils.get_shared_container_rows(challenge_id=challenge_id)
+                shared_rows = DBUtils.get_shared_container_rows(challenge_id=challenge_id, include_stopping=True)
+                if shared_rows and shared_rows[0].status == "stopping":
+                    return jsonify({
+                        'success': True, 'instance_mode': 'shared',
+                        'containers_data': _serialize_container_rows(shared_rows, configs),
+                        'manage_owner_user_id': None,
+                    })
                 if shared_rows and not DBUtils.is_container_alive(shared_rows[0], configs):
                     shared_rows = None
 
@@ -355,14 +373,18 @@ def load(app):
             requested_owner_user_id = request.args.get('owner_user_id', type=int)
 
             manage_owner_user_id = viewer_id
-            data: list[OwlContainers] = ControlUtil.get_container_for_challenge(user_id=viewer_id, challenge_id=challenge_id)
+            data: list[OwlContainers] = ControlUtil.get_container_for_challenge(
+                user_id=viewer_id, challenge_id=challenge_id, include_stopping=True,
+            )
 
             if effective_mode == 'teams' and ctfd_user_mode == 'teams' and viewer_team_id:
                 # Optional explicit selection.
                 if requested_owner_user_id and int(requested_owner_user_id) != int(viewer_id):
                     target = Users.query.filter_by(id=requested_owner_user_id).first()
                     if target and target.team_id == viewer_team_id:
-                        cand = ControlUtil.get_container_for_challenge(user_id=int(requested_owner_user_id), challenge_id=challenge_id)
+                        cand = ControlUtil.get_container_for_challenge(
+                            user_id=int(requested_owner_user_id), challenge_id=challenge_id, include_stopping=True,
+                        )
                         if cand:
                             manage_owner_user_id = int(requested_owner_user_id)
                             data = cand
@@ -373,14 +395,16 @@ def load(app):
                     threshold = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None) - datetime.timedelta(seconds=timeout)
                     member_ids = [m.id for m in Users.query.filter_by(team_id=viewer_team_id).all()]
                     if member_ids:
-                        candidate = DBUtils.active_container_query().filter(
+                        candidate = DBUtils.display_container_query().filter(
                             OwlContainers.challenge_id == challenge_id,
                             OwlContainers.user_id.in_(member_ids),
-                            OwlContainers.start_time >= threshold,
+                            (OwlContainers.start_time >= threshold) | OwlContainers.instance.has(status="stopping"),
                         ).order_by(OwlContainers.start_time.desc()).first()
                         if candidate:
                             manage_owner_user_id = int(candidate.user_id)
-                            data = ControlUtil.get_container_for_challenge(user_id=manage_owner_user_id, challenge_id=challenge_id)
+                            data = ControlUtil.get_container_for_challenge(
+                                user_id=manage_owner_user_id, challenge_id=challenge_id, include_stopping=True,
+                            )
 
             containers_data = []
             if data is not None:
@@ -395,7 +419,9 @@ def load(app):
                             'name': container.user.name if getattr(container, 'user', None) else str(container.user_id),
                             'url': url_for('users.public', user_id=container.user_id),
                         }
-                    containers_data.extend(_serialize_container_rows([container], configs))
+                containers_data = _serialize_container_rows(
+                    [container for container in data if container.user_id == manage_owner_user_id], configs,
+                )
 
                 owner_obj = owners_map.get(int(manage_owner_user_id)) if manage_owner_user_id is not None else None
                 return jsonify({'success': True, 'ip': data[0].public_address,
@@ -442,7 +468,9 @@ def load(app):
                     return jsonify({'success': False, 'msg': 'Shared instance launch already in progress, please wait'})
 
                 try:
-                    shared_rows = DBUtils.get_shared_container_rows(challenge_id=challenge_id)
+                    shared_rows = DBUtils.get_shared_container_rows(challenge_id=challenge_id, include_stopping=True)
+                    if shared_rows and shared_rows[0].status == "stopping":
+                        return jsonify({'success': False, 'msg': 'Shared instance cleanup is still in progress'}), 409
                     if shared_rows and not DBUtils.is_container_alive(shared_rows[0], configs):
                         ControlUtil.destroy_container_for_challenge(
                             user_id=shared_rows[0].user_id,
@@ -488,8 +516,12 @@ def load(app):
 
             try:
                 # Disallow duplicate instance for the same challenge.
-                exist_for_chal = ControlUtil.get_container_for_challenge(user_id=owner_user_id, challenge_id=challenge_id)
+                exist_for_chal = ControlUtil.get_container_for_challenge(
+                    user_id=owner_user_id, challenge_id=challenge_id, include_stopping=True,
+                )
                 if exist_for_chal:
+                    if exist_for_chal[0].status == "stopping":
+                        return jsonify({'success': False, 'msg': 'Instance cleanup is still in progress'}), 409
                     return jsonify({'success': False, 'msg': 'You already have an instance for this challenge'})
 
                 ctfd_user_mode = get_config('user_mode')
@@ -587,7 +619,7 @@ def load(app):
             owner_user_id = base_owner_user_id
 
         if ControlUtil.destroy_container_for_challenge(user_id=owner_user_id, challenge_id=challenge_id):
-            return jsonify({'success': True, 'msg': 'Instance cleanup queued'}), 202
+            return jsonify({'success': True, 'status': 'stopping', 'msg': 'Shutdown in progress'}), 202
         return jsonify({'success': False, 'msg': 'Failed when destroy instance, please contact with the admin!'})
 
     @owl_blueprint.route('/container', methods=['PATCH'])
@@ -663,10 +695,10 @@ def load(app):
             user_ids = [m.id for m in members]
 
         # Order by challenge_id so the group anchor (lowest id, created first) names the card.
-        rows: list[OwlContainers] = DBUtils.active_container_query().filter(
+        rows: list[OwlContainers] = DBUtils.display_container_query().filter(
             OwlContainers.user_id.in_(user_ids),
             OwlContainers.instance_mode != "shared",
-            OwlContainers.start_time >= threshold,
+            (OwlContainers.start_time >= threshold) | OwlContainers.instance.has(status="stopping"),
         ).order_by(OwlContainers.challenge_id.asc()).all()
 
         instances = {}
@@ -690,6 +722,10 @@ def load(app):
                 }
                 seen_ports[key] = set()
 
+            if r.status == "stopping":
+                instances[key]['remaining_time'] = 0
+                instances[key]['services'] = _serialize_container_rows([r], configs)
+                continue
             if int(r.port) in seen_ports[key]:
                 continue
             seen_ports[key].add(int(r.port))
@@ -706,8 +742,8 @@ def load(app):
             })
 
         for challenge_id in DBUtils.get_active_shared_session_challenge_ids(user_id=viewer_id, configs=configs):
-            shared_rows = DBUtils.get_shared_container_rows(challenge_id=challenge_id)
-            if not shared_rows or not DBUtils.is_container_alive(shared_rows[0], configs):
+            shared_rows = DBUtils.get_shared_container_rows(challenge_id=challenge_id, include_stopping=True)
+            if not shared_rows or (shared_rows[0].status != "stopping" and not DBUtils.is_container_alive(shared_rows[0], configs)):
                 continue
 
             owner = _shared_owner_payload()
@@ -726,6 +762,10 @@ def load(app):
                     'status': shared_rows[0].status,
                 }
 
+            if shared_rows[0].status == "stopping":
+                instances[key]['remaining_time'] = 0
+                instances[key]['services'] = _serialize_container_rows(shared_rows, configs)
+                continue
             for row in shared_rows:
                 labels_obj = LabelsUtils.loads_labels(getattr(row, 'labels', '{}') or '{}')
                 instances[key]['services'].append({

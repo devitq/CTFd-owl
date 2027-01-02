@@ -31,7 +31,32 @@
         return element;
     }
 
+    window.owlRenderShutdownStatus = function (delayed, existing) {
+        const status = existing || document.createElement("div");
+        if (!existing) {
+            status.className = "owl-shutdown-status py-3 text-center";
+            status.setAttribute("role", "status");
+            status.setAttribute("aria-live", "polite");
+            const heading = document.createElement("div");
+            heading.className = "d-flex align-items-center justify-content-center";
+            const spinner = document.createElement("span");
+            spinner.className = "spinner-border spinner-border-sm mr-2 me-2";
+            spinner.setAttribute("aria-hidden", "true");
+            heading.appendChild(spinner);
+            heading.appendChild(document.createTextNode("Shutting down"));
+            status.appendChild(heading);
+            const note = document.createElement("div");
+            note.className = "owl-shutdown-note small text-muted mt-2";
+            status.appendChild(note);
+        }
+        const note = status.querySelector(".owl-shutdown-note");
+        const message = delayed ? "Taking longer than usual, still working" : "This may take a moment";
+        if (note.textContent !== message) note.textContent = message;
+        return status;
+    };
+
     window.owlRenderServiceStatus = function (service, index) {
+        if (service.status === "stopping") return window.owlRenderShutdownStatus(service.cleanup_delayed);
         const group = document.createElement("span");
         group.className = "owl-service-status border rounded p-2 mb-2";
         group.setAttribute("role", "group");
@@ -65,11 +90,12 @@
             : service.proxy_status === "pending"
                 ? ["Waiting", "secondary"]
                 : states[service.proxy_status] || states.unknown;
-        for (const [label, state] of [
+        const steps = [
             ["Docker", states[service.docker_status] || states.unknown],
             ["Health", health],
             ["FRP", proxy],
-        ]) {
+        ];
+        for (const [label, state] of steps) {
             const stage = document.createElement("span");
             stage.className = "owl-status-stage";
             stage.dataset.owlStatus = label.toLowerCase();
