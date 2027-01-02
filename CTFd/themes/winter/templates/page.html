@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block content %}
+  {% if request.path == '/' %}
+    <section class="event">
+      <script defer src="{{ winter }}clock.js?v=2"></script>
+      <div id="clock" hidden
+           data-start="До начала"
+           data-end="До конца">
+        <p></p>
+        <div role="timer">
+          {% for unit in ['Дни', 'Часы', 'Минуты', 'Секунды'] %}
+            <div><span>00</span>{{ unit }}</div>
+          {% endfor %}
+        </div>
+      </div>
+      <a class="event-link" href="{{ url_for('challenges.listing') }}">{% trans %}Challenges{% endtrans %}</a>
+    </section>
+  {% endif %}
+  <div class="container page-content">{{ content | safe }}</div>
+{% endblock %}
+
+{% block scripts %}
+  {{ Assets.js("assets/js/page.js") }}
+{% endblock %}

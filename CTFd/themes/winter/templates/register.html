@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block content %}
+  {% set create_account %}{% trans %}Create account{% endtrans %}{% endset %}
+  <div class="jumbotron auth-page-heading">
+    <div class="container">
+      <h1>
+        {{ create_account }}
+      </h1>
+    </div>
+  </div>
+
+  <div class="container auth-page">
+    <div class="row">
+      <div class="col-md-8 offset-md-2 col-lg-6 offset-lg-3">
+        {% include "components/errors.html" %}
+
+        {% block ctfd_timer_invitation_banner %}
+          {% include "components/timer_invitation.html" %}
+        {% endblock %}
+
+        {% if integrations.mlc() %}
+          <a class="btn btn-secondary btn-lg btn-block w-100" href="{{ url_for('auth.oauth_login') }}">
+            {% trans %}Continue with Major League Cyber{% endtrans %}
+          </a>
+
+          <hr>
+        {% endif %}
+
+        {% with form = Forms.auth.RegistrationForm() %}
+
+          {% from "macros/forms.html" import render_extra_fields %}
+
+          <form method="post" accept-charset="utf-8" role="form">
+
+            <div class="mb-3">
+              <b>{{ form.name.label(class="form-label") }}</b>
+              {{ form.name(class="form-control", value=name, autocomplete="username") }}
+              <small class="form-text text-muted">
+                {% trans %}Your username on the site{% endtrans %}
+              </small>
+            </div>
+
+            <div class="mb-3">
+              <b>{{ form.email.label(class="form-label") }}</b>
+              {{ form.email(class="form-control", value=email, autocomplete="email") }}
+              <small class="form-text text-muted">
+                {% trans %}Never shown to the public{% endtrans %}
+              </small>
+            </div>
+
+            <div class="mb-3">
+              <b>{{ form.password.label(class="form-label") }}</b>
+              {{ form.password(class="form-control", value=password, autocomplete="new-password") }}
+              <small class="form-text text-muted">
+                {% trans %}Password used to log into your account{% endtrans %}
+              </small>
+            </div>
+
+            {{ form.nonce() }}
+
+            {% block registration_extra_fields scoped %}
+              {% for field in form.extra %}
+                {% if field.name == "registration_code" %}
+                  {% set signup_code_label %}{% trans %}Site signup code{% endtrans %}{% endset %}
+                  <div class="mb-3">
+                    <b>{{ field.label(text=signup_code_label, class="form-label") }}</b>
+                    {{ field(class="form-control", value=request.form.get("registration_code", ctfd_timer_registration_code | default("", true)), autocomplete="off", aria_describedby=field.id ~ "-help") }}
+                    <small class="form-text text-muted" id="{{ field.id }}-help">
+                      {% trans %}Ask the organizer for this account creation code{% endtrans %}
+                      {% if ctfd_timer_invitation %}
+                        <span class="d-block">{% trans %}Your contest invitation is already attached{% endtrans %}</span>
+                      {% endif %}
+                    </small>
+                  </div>
+                {% else %}
+                  {{ render_extra_fields([field]) }}
+                {% endif %}
+              {% endfor %}
+            {% endblock %}
+
+            <div class="pt-3">
+              {{ form.submit(class="btn btn-block btn-primary w-100", value=create_account) }}
+            </div>
+
+            {% if Configs.tos_or_privacy %}
+              <div class="row pt-3">
+                <div class="col-md-12 text-center">
+                  <small class="text-muted text-center">
+                    {% trans trimmed privacy_link=Configs.privacy_link, tos_link=Configs.tos_link %}
+                    By registering, you agree to the
+                    <a href="{{ privacy_link }}" target="_blank">privacy policy</a>
+                    and <a href="{{ tos_link }}" target="_blank">terms of service</a>
+                    {% endtrans %}
+                  </small>
+                </div>
+              </div>
+            {% endif %}
+          </form>
+        {% endwith %}
+
+        {% if not ctfd_timer_invitation %}
+          <p class="auth-page-switch">
+            <span>{% trans %}Already have an account{% endtrans %}</span>
+            <a href="{{ url_for('auth.login') }}">{% trans %}Sign in{% endtrans %}</a>
+          </p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endblock %}

@@ -14,10 +14,26 @@ dayjs.extend(relativeTime);
 CTFd._internal.challenge = {};
 let challenges = [];
 let solves = [];
+let challengeRequest = 0;
+let challengeLoad = Promise.resolve();
+const moduleBoard = document.querySelector("#challenges-board[data-module-id]");
+const moduleChallengeIds = moduleBoard
+  ? JSON.parse(moduleBoard.dataset.moduleChallengeIds || "[]")
+  : [];
+const naturalModuleSort = moduleBoard && moduleBoard.dataset.moduleSort === "natural_asc";
+
+function releaseOwlPanel() {
+  if (typeof window.resetOwlTimer === "function") {
+    window.resetOwlTimer();
+  }
+  window.owl_last_challenge_id = null;
+  window.owl_manage_owner_user_id = undefined;
+}
 
 const loadChal = id => {
   const chal = $.grep(challenges, chal => chal.id == id)[0];
 
+  if (!chal) return;
   if (chal.type === "hidden") {
     ezAlert({
       title: "Challenge Hidden!",
@@ -40,23 +56,30 @@ const loadChalByName = name => {
 };
 
 const displayChal = chal => {
-  return Promise.all([
-    CTFd.api.get_challenge({ challengeId: chal.id }),
-    $.getScript(config.urlRoot + chal.script),
-    $.get(config.urlRoot + chal.template)
-  ]).then(responses => {
+  if (!chal) return Promise.resolve();
+  const request = ++challengeRequest;
+  releaseOwlPanel();
+
+  // Challenge scripts share CTFd._internal.challenge, so load them serially.
+  challengeLoad = challengeLoad.catch(() => {}).then(async () => {
+    if (request !== challengeRequest) return;
+    const response = await CTFd.api.get_challenge({ challengeId: chal.id });
+    if (request !== challengeRequest) return;
+    CTFd._internal.challenge = {};
+    await $.getScript(config.urlRoot + response.data.type_data.scripts.view);
+    if (request !== challengeRequest) return;
     const challenge = CTFd._internal.challenge;
 
     $("#challenge-window").empty();
 
     // Inject challenge data into the plugin
-    challenge.data = responses[0].data;
+    challenge.data = response.data;
 
     // Call preRender function in plugin
     challenge.preRender();
 
     // Build HTML from the Jinja response in API
-    $("#challenge-window").append(responses[0].data.view);
+    $("#challenge-window").append(challenge.data.view);
 
     $("#challenge-window #challenge-input").addClass("form-control");
     $("#challenge-window #challenge-submit").addClass(
@@ -86,19 +109,9 @@ const displayChal = chal => {
     $(".challenge-solves").click(function(_event) {
       getSolves($("#challenge-id").val());
     });
-    $(".nav-tabs a").click(function(event) {
+    $("#challenge-window .nav-tabs a").click(function(event) {
       event.preventDefault();
       $(this).tab("show");
-    });
-
-    // Handle modal toggling
-    $("#challenge-window").on("hide.bs.modal", function(_event) {
-      $("#challenge-input").removeClass("wrong");
-      $("#challenge-input").removeClass("correct");
-      $("#incorrect-key").slideUp();
-      $("#correct-key").slideUp();
-      $("#already-solved").slideUp();
-      $("#too-fast").slideUp();
     });
 
     $(".load-hint").on("click", function(_event) {
@@ -135,6 +148,7 @@ const displayChal = chal => {
     );
     $("#challenge-window").modal();
   });
+  return challengeLoad;
 };
 
 function renderSubmissionResponse(response) {
@@ -220,7 +234,7 @@ function renderSubmissionResponse(response) {
     }, 3000);
   }
   setTimeout(function() {
-    $(".alert").slideUp();
+    result_notification.slideUp();
     $("#challenge-submit").removeClass("disabled-button");
     $("#challenge-submit").prop("disabled", false);
   }, 3000);
@@ -260,35 +274,47 @@ function getSolves(id) {
 }
 
 function loadChals() {
-  return CTFd.api.get_challenge_list().then(function(response) {
+  const parameters = moduleBoard
+    ? { $queryParameters: { ctfd_modules: "1", module_id: moduleBoard.dataset.moduleId } }
+    : {};
+  return CTFd.api.get_challenge_list(parameters).then(function(response) {
     const categories = [];
     const $challenges_board = $("#challenges-board");
-    challenges = response.data;
+    challenges = moduleBoard
+      ? response.data.filter(challenge => moduleChallengeIds.includes(challenge.id))
+      : response.data;
+    if (naturalModuleSort) {
+      challenges.sort((a, b) =>
+        String(a.name || "").localeCompare(String(b.name || ""), undefined, { numeric: true })
+      );
+    }
+    const emptyMessage = document.getElementById("module-empty");
+    if (emptyMessage) emptyMessage.hidden = challenges.length > 0;
 
     $challenges_board.empty();
 
     for (let i = challenges.length - 1; i >= 0; i--) {
       if ($.inArray(challenges[i].category, categories) == -1) {
-        const category = challenges[i].category;
-        categories.push(category);
-
-        const categoryid = category.replace(/ /g, "-").hashCode();
-        const categoryrow = $(
-          "" +
-            '<div id="{0}-row" class="pt-5">'.format(categoryid) +
-            '<div class="category-header col-md-12 mb-3">' +
-            "</div>" +
-            '<div class="category-challenges col-md-12">' +
-            '<div class="challenges-row col-md-12"></div>' +
-            "</div>" +
-            "</div>"
-        );
-        categoryrow
-          .find(".category-header")
-          .append($("<h3>" + category + "</h3>"));
-
-        $challenges_board.append(categoryrow);
+        categories.push(challenges[i].category);
       }
+    }
+    if (naturalModuleSort) {
+      categories.sort((a, b) =>
+        String(a || "").localeCompare(String(b || ""), undefined, { numeric: true })
+      );
+    }
+
+    for (const category of categories) {
+      const categoryid = category.replace(/ /g, "-").hashCode();
+      const categoryrow = $(
+        '<div id="{0}-row" class="pt-5">'.format(categoryid) +
+          '<div class="category-header col-md-12 mb-3"></div>' +
+          '<div class="category-challenges col-md-12">' +
+          '<div class="challenges-row col-md-12"></div>' +
+          "</div></div>"
+      );
+      categoryrow.find(".category-header").append($("<h3>").text(category));
+      $challenges_board.append(categoryrow);
     }
 
     for (let i = 0; i <= challenges.length - 1; i++) {
@@ -368,12 +394,21 @@ $(() => {
   });
 
   $("#challenge-window").on("hide.bs.modal", function(_event) {
+    challengeRequest += 1;
+    releaseOwlPanel();
     $("#challenge-input").removeClass("wrong");
     $("#challenge-input").removeClass("correct");
     $("#incorrect-key").slideUp();
     $("#correct-key").slideUp();
     $("#already-solved").slideUp();
     $("#too-fast").slideUp();
+  });
+
+  // Shared plugins consume native Bootstrap 5 events.
+  $(document).on("hidden.bs.modal", "#owl-instances-modal", function(event) {
+    if (!event.originalEvent) {
+      this.dispatchEvent(new Event("hidden.bs.modal"));
+    }
   });
 });
 setInterval(update, 300000); // Update every 5 minutes.

@@ -1,0 +1,34 @@
+{% extends "challenges.html" %}
+
+{% block stylesheets %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ url_for('views.themes_beta', theme=Configs.ctf_theme, path='winter/modules.css') }}">
+{% endblock %}
+
+{% block challenge_board_heading %}
+  <h1>{{ module.name }}</h1>
+  {% if module.category %}
+    <div class="text-muted lead">{{ module.category }}</div>
+  {% endif %}
+{% endblock %}
+
+{% block challenge_board_attributes %}
+  data-module-id="{{ module.id }}"
+  data-module-challenge-ids='{{ (challenge_ids or []) | tojson }}'
+  data-module-sort="{{ ctfd_modules_challenge_sort_mode or 'natural_asc' }}"
+{% endblock %}
+
+{% block challenge_board_empty %}
+  <p x-cloak x-show="challenges.length === 0" class="alert alert-secondary">{% trans %}No challenges{% endtrans %}</p>
+{% endblock %}
+
+{% block content %}
+  <div class="set-board">
+    {{ super() }}
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  {% include "modules/_owl_instances.html" %}
+{% endblock %}

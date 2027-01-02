@@ -1,0 +1,282 @@
+[data-timer-theme="pixo"] {
+  --timer-surface: #1e253e;
+  --timer-border: #415363;
+  --timer-text: var(--white);
+  --timer-muted: #c9c9c9;
+  --timer-accent: var(--primary);
+  --timer-warning: var(--warning);
+  --timer-radius: 0;
+  --timer-digit-font: Unifont, monospace;
+  --timer-digit-size: clamp(2rem, 4vw, 2.5rem);
+  --timer-heading-font: Unifont, monospace;
+  --timer-heading-size: 1.125rem;
+  --timer-section-font: Unifont, monospace;
+  --timer-section-size: 1.75rem;
+  --timer-tile-surface: #2378c0;
+  --timer-tile-border: #2378c0;
+  --timer-tile-shadow: 3px 3px #3312d5;
+  --timer-tile-muted: var(--white);
+  --timer-tile-divider: rgb(255 255 255 / 35%);
+  --timer-number: var(--white);
+  --timer-progress-color: var(--white);
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-page-heading h1 {
+  font-size: clamp(1.25rem, 6vw, 2.5rem);
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-page-heading + .ctfd-timer-page {
+  padding-top: 32px;
+  padding-inline: 30px;
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-card-board {
+  margin-inline: 30px;
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-card-heading {
+  margin-bottom: 20px;
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-card-title {
+  color: var(--timer-muted);
+  font-weight: 500;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-card-heading .ctfd-timer-card-title::before {
+  content: "";
+  display: inline-block;
+  width: 30px;
+  height: 20px;
+  background: url("../img/arrow2.png") no-repeat;
+  background-size: contain;
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-card-heading::after {
+  display: none;
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-standalone .ctfd-timer-card-title {
+  color: var(--white);
+  text-transform: none;
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-tile .btn-primary {
+  background: var(--white);
+  border-color: var(--white);
+  color: #172f57;
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-tile .btn-primary:is(:hover, :focus-visible) {
+  background: #e6e2ff;
+  border-color: #e6e2ff;
+  color: #3312d5;
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-redeem summary {
+  color: var(--timer-text);
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-redeem .form-control {
+  border-color: var(--timer-border);
+}
+
+[data-timer-theme="pixo"] .pixo-navbar > .container-fluid {
+  column-gap: .5rem;
+  padding-inline: 0;
+}
+
+[data-timer-theme="pixo"] .pixo-navbar .navbar-brand {
+  order: 0;
+  min-width: 0;
+  max-width: 22%;
+  margin-right: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+[data-timer-theme="pixo"] .pixo-navbar .ctf_logo {
+  max-width: 100%;
+  object-fit: contain;
+}
+
+[data-timer-theme="pixo"] .pixo-navbar .navbar-collapse {
+  order: 1;
+  min-width: 0;
+}
+
+[data-timer-theme="pixo"] .pixo-navbar .navbar-nav {
+  flex-wrap: wrap;
+}
+
+[data-timer-theme="pixo"] .pixo-navbar .nav-link {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 44px;
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+[data-timer-theme="pixo"] .pixo-navbar .account-nav {
+  flex-shrink: 0;
+}
+
+[data-timer-theme="pixo"] .pixo-navbar .account-nav .nav-link {
+  justify-content: center;
+}
+
+[data-timer-theme="pixo"] .pixo-navbar .account-nav .nav-link > .fas {
+  flex: 0 0 1.25rem;
+  text-align: center;
+}
+
+[data-timer-theme="pixo"] .pixo-navbar .badge-notification {
+  margin-left: 0;
+}
+
+[data-timer-theme="pixo"] [data-timer-mount="navbar"] {
+  order: 2;
+  flex: 0 0 auto;
+}
+
+[data-timer-theme="pixo"] [data-timer-mount="navbar"]:empty {
+  display: none;
+}
+
+[data-timer-theme="pixo"] .auth-page-heading h1 {
+  font-size: clamp(1.05rem, 4vw, 2.4rem);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+[data-timer-theme="pixo"] .auth-page :is(.form-control, .btn) {
+  min-height: 44px;
+}
+
+[data-timer-theme="pixo"] .auth-page .form-text {
+  color: var(--timer-muted) !important;
+}
+
+[data-timer-theme="pixo"] .auth-page .btn {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+[data-timer-theme="pixo"] .auth-page-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+  margin: 1rem 0 0;
+}
+
+[data-timer-theme="pixo"] .auth-page-switch a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-invitation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  color: var(--timer-text);
+  background: var(--timer-surface);
+  border: 1px solid var(--timer-border);
+  border-radius: var(--timer-radius);
+  overflow-wrap: anywhere;
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-invitation-guidance {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-invitation-guidance small {
+  display: block;
+  color: var(--timer-muted);
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-invitation div {
+  display: grid;
+  min-width: 0;
+  gap: .5rem;
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-invitation span {
+  color: var(--timer-muted);
+}
+
+[data-timer-theme="pixo"] .ctfd-timer-invitation a {
+  display: inline-flex;
+  grid-column: -2 / -1;
+  align-items: center;
+  justify-self: start;
+  min-width: 0;
+  min-height: 44px;
+}
+
+@media (max-width: 1199.98px) {
+  [data-timer-theme="pixo"] .pixo-navbar .navbar-brand {
+    display: flex;
+    align-items: center;
+    flex: 1 1 0;
+    min-height: 44px;
+    max-width: none;
+    padding-block: 0;
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+  }
+
+  [data-timer-theme="pixo"] [data-timer-mount="navbar"] {
+    order: 1;
+  }
+
+  [data-timer-theme="pixo"] .pixo-navbar .navbar-toggler {
+    order: 2;
+    flex: 0 0 44px;
+    min-height: 44px;
+    padding: .25rem;
+    border-radius: 0;
+  }
+
+  [data-timer-theme="pixo"] .pixo-navbar .navbar-collapse {
+    order: 3;
+    flex-basis: 100%;
+    max-height: calc(100vh - 60px);
+    max-height: calc(100dvh - 60px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  [data-timer-theme="pixo"] .pixo-navbar .navbar-collapse .nav-link {
+    justify-content: flex-start;
+    padding: .5rem 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 575.98px) {
+  [data-timer-theme="pixo"] .ctfd-timer-invitation {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: .5rem;
+  }
+
+  [data-timer-theme="pixo"] .ctfd-timer-invitation a {
+    grid-column: 1 / -1;
+  }
+
+  [data-timer-theme="pixo"] .pixo-navbar .navbar-brand {
+    font-size: .7rem;
+  }
+}

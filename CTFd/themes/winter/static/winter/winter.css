@@ -1,0 +1,388 @@
+@font-face {
+  font-family: "Press Start 2P";
+  src: url("PressStart2P-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+
+:root[data-bs-theme] {
+  --control-radius: .85rem;
+  --pixel: "Press Start 2P", monospace;
+  --bs-body-bg: #101725;
+  --bs-body-color: #e7eff6;
+  --bs-emphasis-color: #fff;
+  --bs-secondary-color: #b7cbdc;
+  --bs-border-color: #45637e;
+  --bs-link-color-rgb: 151, 218, 249;
+  --bs-link-hover-color-rgb: 255, 215, 144;
+  --panel: #132337f5;
+  --horizon: #20364d;
+  --ice: #a7d6ea;
+  --shade: #6b95a9;
+  --depth: #091422;
+  --gold: #ffd18a;
+}
+
+body {
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(var(--bs-body-bg), var(--horizon)) fixed;
+}
+.winter-scene, .winter-snow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+}
+.winter-scene { image-rendering: pixelated; }
+main[role] { padding-top: 0; margin-bottom: 0; flex: 1; }
+.footer {
+  position: static;
+  z-index: auto;
+  height: auto;
+  line-height: 1.65;
+  padding: 3rem 0 1rem;
+  color: #f0f7ff;
+  background: linear-gradient(transparent, #0b1629df 62%, #0b1629f5);
+  font-size: .86rem;
+  text-shadow: 0 1px 3px #091422;
+}
+.footer a { color: inherit; }
+.footer strong { color: var(--gold); font-weight: 700; }
+.footer a:hover { color: #ffd18a; }
+.footer span::before { content: " | "; margin: 0 .45rem; color: #b7cbdc; }
+.navbar.bg-dark {
+  background: linear-gradient(#101725, #101725ef 75%, #101725cf) !important;
+  --bs-navbar-color: #c4d9e8;
+  --bs-navbar-hover-color: #ffd18a;
+}
+.navbar-brand {
+  font: .86rem/1.6 var(--pixel);
+  text-shadow: 2px 2px #40586d;
+  max-width: 30%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.navbar-brand img { max-width: 100%; object-fit: contain; }
+.navbar-nav { flex-wrap: wrap; font-size: .92rem; }
+.navbar-collapse { min-width: 0; }
+.navbar .nav-link { white-space: nowrap; }
+.nav-icon {
+  position: relative;
+  min-width: 2.5rem;
+  text-align: center;
+  font-size: 1rem;
+}
+.nav-icon .badge-notification {
+  position: absolute;
+  top: .1rem;
+  left: 55%;
+  margin: 0;
+  font-size: .64rem;
+}
+body:not(:has(.event)) .winter-scene {
+  mask-image: linear-gradient(#0003 55%, #0005 100%);
+}
+body:not(:has(.event)) .winter-snow { opacity: .18; }
+body:has([x-data="ChallengeBoard"]) .winter-scene {
+  mask-image: linear-gradient(#0005 52%, #000b 100%);
+}
+main > .container:not(:has(.challenge-group)) {
+  text-shadow: 0 1px 4px #091422;
+}
+main :is(.modal, .btn, .alert, .dropdown-menu) { text-shadow: none; }
+
+main > .jumbotron { background-color: transparent !important; }
+.jumbotron, .event {
+  background: transparent;
+  text-align: center;
+  color: var(--bs-body-color);
+  padding: clamp(2rem, 6vh, 4rem) 1rem 2rem;
+  margin: 0;
+}
+.jumbotron h1, .page-content h1 {
+  font: clamp(1.05rem, 4vw, 2.4rem)/1.5 var(--pixel);
+  letter-spacing: 0;
+  text-shadow: 0 .075em var(--shade), .075em .14em var(--depth);
+  overflow-wrap: anywhere;
+}
+.event {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: clamp(1.5rem, 5vh, 3rem);
+  min-height: calc(100svh - 10rem);
+  padding-bottom: 20svh;
+}
+.event:has(#clock[hidden]):has(+ .page-content:not(:empty)) { display: none; }
+#clock, .category-header h3, .challenge-name, .challenge-value {
+  color: var(--ice);
+  font: clamp(.8rem, 2vw, 1.1rem)/1.6 var(--pixel);
+  overflow-wrap: anywhere;
+}
+#clock { text-transform: uppercase; }
+#clock p { margin-bottom: clamp(1.25rem, 4vh, 2.5rem); }
+#clock [role=timer] {
+  display: flex;
+  gap: clamp(.6rem, 3vw, 2rem);
+  font-size: clamp(.4rem, 1.75vw, .65rem);
+}
+#clock span {
+  display: block;
+  color: var(--bs-body-color);
+  font-size: clamp(1.25rem, 6vw, 4rem);
+  text-shadow: 0 .075em var(--shade), .075em .14em var(--depth);
+  margin-bottom: .3rem;
+}
+.event-link { font: .85rem/1.8 var(--pixel); padding: .5rem; }
+.event-link::before { content: "› "; }
+.event-link:hover { color: var(--gold); }
+.modal-content {
+  background: var(--panel);
+  border: 0;
+  border-radius: 1rem;
+  box-shadow: 0 1rem 3rem #08142640;
+}
+.toast {
+  --bs-toast-border-radius: var(--control-radius);
+  --bs-toast-bg: #132337;
+  --bs-toast-header-bg: #1d334b;
+  --bs-toast-header-color: #e7eff6;
+  --bs-toast-border-color: var(--bs-border-color);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.toast-header { border-radius: 0; }
+.user-search :is(.form-control, .form-select, .btn) {
+  min-height: calc(1.5em + 1.2rem + 2px);
+}
+main .card { background: transparent; border: 0; }
+main > .page-content:not(:empty) { margin-top: 2rem; }
+.page-content img { max-width: 100%; }
+#challenge-window .modal-content { background: #132337; }
+#challenge-window .challenge-submit {
+  --bs-btn-color: #b5dcee;
+  --bs-btn-border-color: #83b3cc;
+  --bs-btn-hover-bg: #b5dcee;
+  --bs-btn-hover-color: #101725;
+}
+.challenge-connection-info, .challenge-tag { overflow-wrap: anywhere; white-space: normal; }
+.challenge-desc pre { max-width: 100%; overflow-x: auto; }
+.btn, .nav-pills .nav-link { border-radius: var(--control-radius); }
+.form-control, .form-select {
+  background-color: color-mix(in srgb, var(--bs-body-bg) 86%, transparent);
+  border-radius: var(--control-radius);
+  border-width: 1px;
+}
+.form-control:focus, .form-select:focus {
+  border-color: var(--ice);
+  box-shadow: 0 0 0 3px #76bce433;
+}
+.btn-primary, .nav-pills .nav-link.active {
+  --bs-btn-hover-bg: #ffda95;
+  --bs-btn-hover-color: #101725;
+  --bs-btn-hover-border-color: #fff1ba;
+  --bs-btn-active-bg: #ffca7e;
+  --bs-btn-active-color: #101725;
+  background: #b5dcee;
+  color: #101725;
+  border: 1px solid transparent;
+  font-weight: bold;
+}
+.btn-primary:active { transform: translateY(2px); }
+.table {
+  --bs-table-bg: #101d31aa;
+  --bs-table-color: #e7eff6;
+  --bs-table-striped-color: #e7eff6;
+  --bs-table-striped-bg: #799eb71a;
+  --bs-table-hover-bg: #799eb732;
+}
+.table thead th { color: var(--ice); }
+.table td, .jumbotron .badge, .card-body { overflow-wrap: anywhere; }
+.jumbotron .badge { max-width: 100%; white-space: normal; }
+.jumbotron h3 { max-width: 100%; }
+.form-label, .form-text { text-shadow: 0 1px 3px #081526, 0 0 6px #081526; }
+.form-text, .text-muted { --bs-secondary-color: #c9dcea; }
+.form-select, .page-select { color-scheme: dark; }
+.form-select option, .page-select { background-color: #132337; color: #e7eff6; }
+.nav-pills, .nav-tabs {
+  --bs-nav-link-color: #b5dcee;
+  --bs-nav-link-hover-color: #ffd18a;
+}
+.nav-pills .nav-link.active { text-shadow: none; }
+#score-graph, #solves-graph {
+  background: radial-gradient(ellipse, #101725b0, transparent 80%);
+}
+#scoreboard tbody tr:first-child > * { color: var(--gold); }
+#scoreboard tbody td:last-child { font: .8rem var(--pixel); }
+.challenge-group { margin: 1rem 0 2rem; }
+.category-header { display: flex; align-items: center; gap: 1rem; }
+.category-header h3 {
+  background: var(--bs-body-bg);
+  margin: 0;
+  padding: .5rem .75rem;
+}
+.category-header::after { content: ""; height: 2px; background: var(--bs-border-color); flex: 1; }
+.challenges-row > div { margin-block: .6rem !important; }
+:root[data-bs-theme] .challenge-button.btn {
+  color: var(--bs-body-color);
+  background: var(--panel);
+  border-radius: 0;
+  border: 2px solid var(--bs-border-color);
+  box-shadow: 0 5px var(--depth);
+  overflow-wrap: anywhere;
+}
+.challenge-inner {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  align-items: center;
+  height: 100%;
+  gap: 1rem;
+  padding-block: 1rem;
+}
+.challenge-inner p { margin: 0; font: .85rem/1.7 var(--pixel); text-wrap: balance; }
+.challenge-points { display: flex; align-items: center; justify-content: center; gap: .45rem; }
+.challenge-inner span { font: 1rem var(--pixel); color: var(--gold); }
+:root[data-bs-theme] .challenge-button.challenge-solved {
+  background: #163d40;
+  border-color: #81d8bf;
+  color: #dcfff6;
+}
+.challenge-solved .challenge-inner :is(span,i) { color: #95ebcd; }
+:root[data-bs-theme] .challenge-button.btn:is(:hover,:focus-visible) {
+  border-color: var(--gold);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  :root[data-bs-theme] .challenge-button.btn {
+    position: relative;
+    transition: transform 200ms ease-out, border-color 180ms ease, box-shadow 200ms ease-out;
+  }
+  :root[data-bs-theme] .challenge-button.btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 7px var(--depth);
+  }
+  /* Keep the bottom edge clickable while the card moves up. */
+  .challenge-button:hover::after {
+    content: "";
+    position: absolute;
+    inset: 100% -2px auto;
+    height: 4px;
+  }
+}
+[x-data="UserGraphs"] small, [x-data="TeamGraphs"] small { color: #fff; }
+@media (min-width: 768px) and (max-width: 991px) {
+  .navbar-brand { font-size: .73rem; max-width: 25%; }
+  .navbar-nav { --bs-navbar-nav-link-padding-x: .3rem; font-size: .86rem; }
+  .nav-icon { min-width: 2rem; }
+}
+@media (max-width: 767px) {
+  .navbar-brand { max-width: calc(100% - 5rem); font-size: .75rem; }
+  .navbar-toggler { border: 0; padding: .4rem; }
+  .navbar-toggler[aria-expanded="true"] .navbar-toggler-icon {
+    background: linear-gradient(45deg, transparent 47%, currentColor 47% 53%, transparent 53%),
+                linear-gradient(-45deg, transparent 47%, currentColor 47% 53%, transparent 53%);
+    background-size: 70% 70%;
+    background-repeat: no-repeat;
+    background-position: center;
+  }
+  .navbar-collapse .nav-link {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 1rem;
+  }
+  .navbar-collapse hr { margin: .4rem 0; }
+  .account-nav {
+    flex-direction: row;
+    align-items: center;
+    padding-bottom: .6rem;
+  }
+  .account-nav > li { flex: 1 0 44px; }
+  .account-nav .nav-icon, .account-nav .team-link a {
+    justify-content: center;
+    font-size: 1.15rem;
+  }
+  .account-nav:not(:has(.nav-icon)) > li { flex: 1 0 50%; }
+  .navbar.bg-dark:has(.navbar-collapse:is(.show, .collapsing)) { background: #101725 !important; }
+  .footer { font-size: .76rem; }
+  .footer span:last-child { display: block; }
+  .footer span:last-child::before { content: none; }
+  .navbar-collapse {
+    position: absolute;
+    inset: 100% 0 auto;
+    max-height: calc(100dvh - 100%);
+    overscroll-behavior: contain;
+    box-shadow: 0 1.2rem 2rem #07132280;
+    overflow-y: auto;
+    background: #101725;
+    padding-inline: 1rem;
+  }
+  main > .container { max-width: calc(100% - 1.5rem); }
+  .table > :is(thead,tbody) > tr > :is(td,th) { padding: .6rem .35rem; }
+  .table td { overflow-wrap: anywhere; }
+  main > .container:has(table):not(:has(.modal)) { overflow-x: auto; }
+}
+@media (max-height: 540px) {
+  .event { padding-bottom: 3rem; }
+}
+
+#owl-panel,
+#owl-instances-modal {
+  color: var(--bs-body-color);
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+#owl-panel .card-title,
+#owl-instances-modal .modal-title {
+  color: var(--ice);
+  font: .75rem/1.8 var(--pixel);
+}
+#owl-panel .card-subtitle {
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+#owl-panel .card-text {
+  text-align: center;
+  font-family: var(--bs-font-monospace);
+  font-size: .85rem;
+  line-height: 1.5;
+}
+#owl-panel .card-text a { color: var(--ice); }
+#owl-panel .btn, #owl-instances-modal .btn {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#challenge-window .card:has(> #owl-panel),
+html #owl-instances-modal .card {
+  background: #101d31;
+  border-color: var(--bs-border-color) !important;
+  border-radius: .25rem;
+}
+#owl-instances-modal .modal-content { background: #132337; }
+#owl-instances-modal .owl-open-challenge {
+  color: var(--ice);
+  font: .65rem/1.8 var(--pixel);
+}
+#owl-instances-modal .card-body > .d-flex:first-child {
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+}
+#owl-instances-modal .owl-actions { flex-wrap: wrap; }
+html #owl-instances-modal .owl-service {
+  font-size: .8rem;
+  line-height: 1.35;
+}
+html #owl-instances-modal .owl-service a { color: var(--ice); }
+html #owl-instances-fab {
+  background: #132337;
+  border: 1px solid var(--ice);
+  border-radius: var(--control-radius);
+  z-index: 1020;
+}

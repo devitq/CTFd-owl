@@ -1,0 +1,237 @@
+[data-timer-theme="winter"] {
+  --timer-surface: var(--panel);
+  --timer-border: var(--bs-border-color);
+  --timer-text: var(--bs-body-color);
+  --timer-muted: var(--bs-secondary-color);
+  --timer-accent: var(--ice);
+  --timer-warning: var(--gold);
+  --timer-radius: 1rem;
+  --timer-digit-font: var(--pixel);
+  --timer-digit-size: clamp(1.25rem, 3vw, 1.75rem);
+  --timer-heading-font: var(--pixel);
+  --timer-heading-size: .85rem;
+  --timer-section-font: var(--pixel);
+  --timer-section-size: clamp(.8rem, 2vw, 1.1rem);
+  --timer-tile-border-width: 2px;
+  --timer-tile-shadow: 0 5px var(--depth);
+  --timer-number: var(--gold);
+}
+
+[data-timer-theme="winter"] .ctfd-timer-page-heading {
+  padding: 2rem 0 1.25rem;
+}
+
+[data-timer-theme="winter"] .ctfd-timer-page {
+  text-shadow: none;
+}
+
+[data-timer-theme="winter"] .ctfd-timer-card-heading::after {
+  height: 2px;
+}
+
+[data-timer-theme="winter"] .ctfd-timer-card-heading .ctfd-timer-card-title {
+  padding: .5rem .75rem;
+  background: var(--bs-body-bg);
+  color: var(--ice);
+  font-weight: 400;
+}
+
+[data-timer-theme="winter"] .winter-navbar > .container-fluid {
+  column-gap: .5rem;
+}
+
+[data-timer-theme="winter"] .winter-navbar .navbar-brand {
+  order: 0;
+  min-width: 0;
+  margin-right: 0;
+}
+
+[data-timer-theme="winter"] .winter-navbar .navbar-collapse {
+  order: 1;
+}
+
+[data-timer-theme="winter"] .winter-navbar .nav-link {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+[data-timer-theme="winter"] .winter-navbar .account-nav {
+  flex-shrink: 0;
+}
+
+[data-timer-theme="winter"] .winter-navbar .account-nav .nav-link {
+  justify-content: center;
+}
+
+[data-timer-theme="winter"] .winter-navbar .account-nav .nav-link > .fas {
+  flex: 0 0 1.25rem;
+  text-align: center;
+}
+
+[data-timer-theme="winter"] [data-timer-mount="navbar"] {
+  order: 2;
+  flex: 0 0 auto;
+}
+
+[data-timer-theme="winter"] [data-timer-mount="navbar"]:empty {
+  display: none;
+}
+
+[data-timer-theme="winter"] .auth-page-heading h1 {
+  font-size: clamp(1.05rem, 4vw, 2.4rem);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+[data-timer-theme="winter"] .auth-page :is(.form-control, .btn) {
+  min-height: 44px;
+}
+
+[data-timer-theme="winter"] .auth-page .btn {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+[data-timer-theme="winter"] .auth-page-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1rem;
+  margin: 1rem 0 0;
+}
+
+[data-timer-theme="winter"] .auth-page-switch a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+[data-timer-theme="winter"] .ctfd-timer-invitation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  color: var(--timer-text);
+  background: var(--timer-surface);
+  border: 1px solid var(--timer-border);
+  border-radius: var(--timer-radius);
+  overflow-wrap: anywhere;
+}
+
+[data-timer-theme="winter"] .ctfd-timer-invitation-guidance {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+[data-timer-theme="winter"] .ctfd-timer-invitation-guidance small {
+  display: block;
+  color: var(--timer-muted);
+}
+
+[data-timer-theme="winter"] .ctfd-timer-invitation div {
+  display: grid;
+  min-width: 0;
+  gap: .5rem;
+}
+
+[data-timer-theme="winter"] .ctfd-timer-invitation span {
+  color: var(--timer-muted);
+}
+
+[data-timer-theme="winter"] .ctfd-timer-invitation a {
+  display: inline-flex;
+  grid-column: -2 / -1;
+  align-items: center;
+  justify-self: start;
+  min-width: 0;
+  min-height: 44px;
+}
+
+@media (max-width: 991.98px) {
+  [data-timer-theme="winter"] .winter-navbar .navbar-brand {
+    display: flex;
+    align-items: center;
+    flex: 1 1 0;
+    min-height: 44px;
+    max-width: none;
+    padding-block: 0;
+    white-space: normal;
+    text-wrap: balance;
+  }
+
+  [data-timer-theme="winter"] [data-timer-mount="navbar"] {
+    order: 1;
+  }
+
+  [data-timer-theme="winter"] .winter-navbar .navbar-toggler {
+    order: 2;
+    flex: 0 0 44px;
+    min-height: 44px;
+    padding: .25rem;
+  }
+
+  [data-timer-theme="winter"] .winter-navbar .navbar-collapse {
+    order: 3;
+    flex-basis: 100%;
+    position: absolute;
+    inset: 100% 0 auto;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--bs-body-bg);
+    padding-inline: 1rem;
+  }
+
+  [data-timer-theme="winter"] .winter-navbar .navbar-collapse .nav-link {
+    justify-content: flex-start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 1rem;
+  }
+
+  [data-timer-theme="winter"] .winter-navbar .navbar-nav {
+    font-size: 1rem;
+  }
+
+  [data-timer-theme="winter"] .winter-navbar .navbar-collapse hr {
+    margin: .5rem 0;
+  }
+
+  [data-timer-theme="winter"] .winter-navbar .account-nav {
+    flex-direction: column;
+    align-items: stretch;
+    padding-bottom: .5rem;
+  }
+
+  [data-timer-theme="winter"] .winter-navbar .account-nav > li {
+    flex: 0 0 auto;
+  }
+
+  [data-timer-theme="winter"] .winter-navbar .badge-notification {
+    position: static;
+    margin: 0;
+  }
+}
+
+@media (max-width: 767.98px) {
+  [data-timer-theme="winter"] main > .ctfd-timer-page {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 575.98px) {
+  [data-timer-theme="winter"] .ctfd-timer-invitation {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: .5rem;
+  }
+
+  [data-timer-theme="winter"] .ctfd-timer-invitation a {
+    grid-column: 1 / -1;
+  }
+}
